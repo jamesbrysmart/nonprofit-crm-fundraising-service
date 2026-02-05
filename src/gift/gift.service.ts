@@ -14,7 +14,7 @@ import {
   ensureGiftListResponse,
   ensureUpdateGiftResponse,
   validateCreateGiftPayload,
-  validateCreateGiftStagingPayload,
+  validateCreateGiftStagingIntakePayload,
   validateUpdateGiftPayload,
 } from './gift.validation';
 import type { GiftCreatePayload } from './gift.validation';
@@ -70,7 +70,7 @@ export class GiftService {
   async normalizeCreateGiftStagingPayload(
     payload: unknown,
   ): Promise<NormalizedGiftCreatePayload> {
-    const sanitizedPayload = validateCreateGiftStagingPayload(payload);
+    const sanitizedPayload = validateCreateGiftStagingIntakePayload(payload);
     const prepared = await this.prepareGiftPayload(sanitizedPayload, {
       resolveContacts: false,
     });

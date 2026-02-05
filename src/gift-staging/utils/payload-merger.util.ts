@@ -58,6 +58,7 @@ const buildPayloadFromEntity = (
     donorFirstName: entity.donorFirstName,
     donorLastName: entity.donorLastName,
     donorEmail: entity.donorEmail,
+    organizationName: entity.organizationName,
     giftDate: entity.giftDate,
     expectedAt: entity.expectedAt,
     fundId: entity.fundId,
@@ -113,6 +114,9 @@ export const mergePayloadForUpdate = (
   }
   if (updates.donorEmail !== undefined) {
     merged.donorEmail = toNullableString(updates.donorEmail);
+  }
+  if (updates.organizationName !== undefined) {
+    merged.organizationName = toNullableString(updates.organizationName);
   }
 
   if (typeof updates.amountMicros === 'number') {

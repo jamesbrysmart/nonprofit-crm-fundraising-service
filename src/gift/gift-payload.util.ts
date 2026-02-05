@@ -42,6 +42,7 @@ export const buildTwentyGiftPayload = (
   delete body.intakeSource;
   delete body.sourceFingerprint;
   delete body.autoProcess;
+  delete body.organizationName;
 
   const giftDate =
     typeof payload.giftDate === 'string' ? payload.giftDate : undefined;

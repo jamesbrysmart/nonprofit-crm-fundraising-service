@@ -111,6 +111,7 @@ async function main() {
   }
   console.log('--- Gift staging manual processing flow ---');
   const uniqueSuffix = Date.now();
+  const giftDate = new Date().toISOString().slice(0, 10);
   console.log('\n--- Appeals API smoke ---');
   const appealName = `Smoke Test Appeal ${uniqueSuffix}`;
   const createAppealResponse = await httpJson('POST', '/appeals', {
@@ -162,6 +163,7 @@ async function main() {
     amount: { currencyCode: 'GBP', amountMicros: 15_500_000 },
     name: `Smoke Test Staged Gift ${uniqueSuffix}`,
     autoProcess: false,
+    giftDate,
     appealId: createdAppeal.id,
     contact: {
       firstName: 'Smoke',
@@ -222,6 +224,7 @@ async function main() {
     name: `Smoke Test Low Trust Gift ${uniqueSuffix}`,
     autoProcess: true,
     intakeSource: 'csv_import',
+    giftDate,
     appealId: createdAppeal.id,
     contact: {
       firstName: 'Low',
@@ -251,6 +254,7 @@ async function main() {
     amount: { currencyCode: 'USD', amountMicros: 42_000_000 },
     name: 'Smoke Test Gift',
     autoProcess: true,
+    giftDate,
     appealId: createdAppeal.id,
     contact: {
       firstName: 'Smoke',
@@ -299,6 +303,7 @@ async function main() {
     amount: { currencyCode: 'EUR', amountMicros: 99_000_000 },
     name: 'Persistent Smoke Test Gift',
     autoProcess: true,
+    giftDate,
     appealId: createdAppeal.id,
     contact: {
       firstName: 'Persistent',

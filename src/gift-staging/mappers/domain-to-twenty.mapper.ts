@@ -46,6 +46,7 @@ export const mapCreateGiftStagingPayload = (
     donorFirstName: payload.donorFirstName,
     donorLastName: payload.donorLastName,
     donorEmail: payload.donorEmail,
+    organizationName: payload.organizationName,
     giftBatchId: payload.giftBatchId,
     provider: payload.provider,
     providerPaymentId: payload.providerPaymentId,

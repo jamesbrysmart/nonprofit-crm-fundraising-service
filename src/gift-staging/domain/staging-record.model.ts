@@ -214,6 +214,10 @@ export class GiftStagingRecordModel {
 
   @Expose()
   @Transform(({ value }) => toTrimmedString(value))
+  organizationName?: string;
+
+  @Expose()
+  @Transform(({ value }) => toTrimmedString(value))
   fundId?: string;
 
   @Expose()

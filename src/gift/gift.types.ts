@@ -9,6 +9,7 @@ export interface NormalizedGiftCreatePayload extends Record<string, unknown> {
   };
   donorId?: string;
   companyId?: string;
+  organizationName?: string;
   donorFirstName?: string;
   donorLastName?: string;
   donorEmail?: string;

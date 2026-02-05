@@ -59,11 +59,12 @@ export type GiftCreatePayload = Writable<
 };
 
 export type GiftUpdatePayload = Partial<GiftCreatePayload>;
-export type GiftStagingCreatePayload = GiftCreatePayload & {
+export type GiftStagingIntakePayload = GiftCreatePayload & {
   donorId?: string;
   donorFirstName?: string;
   donorLastName?: string;
   donorEmail?: string;
+  organizationName?: string;
 };
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -149,7 +150,7 @@ const normalizeBooleanField = (
 
 const collectAllowedFields = (
   source: Record<string, unknown>,
-  context: 'create' | 'update',
+  context: 'create' | 'update' | 'staging',
 ): Record<string, unknown> => {
   const result: Record<string, unknown> = {};
 
@@ -177,7 +178,8 @@ const collectAllowedFields = (
       if (value === undefined || value === null) {
         continue;
       }
-      result.feeAmount = parseAmount(value, context);
+      const parseContext = context === 'update' ? 'update' : 'create';
+      result.feeAmount = parseAmount(value, parseContext);
       continue;
     }
 
@@ -228,7 +230,7 @@ const collectAllowedFields = (
 
 const normalizeContact = (
   payload: Record<string, unknown>,
-  context: 'create' | 'update',
+  context: 'create' | 'update' | 'staging',
 ): Record<string, string> | undefined => {
   const { firstName, lastName, email } = payload;
   const normalized: Record<string, string> = {};
@@ -252,16 +254,25 @@ const normalizeContact = (
   if (normalizedLastName) {
     normalized.lastName = normalizedLastName;
   }
-  if (email !== undefined && normalizedEmail === undefined) {
-    throw new BadRequestException(
-      'contact.email, if provided, must be a non-empty string',
-    );
-  }
-  if (normalizedEmail) {
-    normalized.email = normalizedEmail;
+  if (email !== undefined) {
+    if (typeof email !== 'string') {
+      throw new BadRequestException(
+        'contact.email, if provided, must be a non-empty string',
+      );
+    }
+    if (normalizedEmail) {
+      normalized.email = normalizedEmail;
+    } else if (context !== 'staging') {
+      throw new BadRequestException(
+        'contact.email, if provided, must be a non-empty string',
+      );
+    }
   }
 
-  if (context === 'create' && (!normalizedFirstName || !normalizedLastName)) {
+  if (
+    context === 'create' &&
+    (!normalizedFirstName || !normalizedLastName)
+  ) {
     throw new BadRequestException(
       'contact.firstName and contact.lastName are required when creating a gift contact',
     );
@@ -319,9 +330,9 @@ export const validateCreateGiftPayload = (body: unknown): GiftCreatePayload => {
   return sanitized as GiftCreatePayload;
 };
 
-export const validateCreateGiftStagingPayload = (
+export const validateCreateGiftStagingIntakePayload = (
   body: unknown,
-): GiftStagingCreatePayload => {
+): GiftStagingIntakePayload => {
   if (!isPlainObject(body)) {
     throw new BadRequestException('payload must be an object');
   }
@@ -332,7 +343,7 @@ export const validateCreateGiftStagingPayload = (
 
   const sanitized: Record<string, unknown> = collectAllowedFields(
     body,
-    'create',
+    'staging',
   );
 
   const parsedAmount = parseAmount(body.amount, 'create');
@@ -350,44 +361,11 @@ export const validateCreateGiftStagingPayload = (
   if (body.donorEmail !== undefined) {
     normalizeStringField(sanitized, 'donorEmail', body.donorEmail);
   }
-
-  const giftIntent =
-    typeof sanitized.giftIntent === 'string' ? sanitized.giftIntent : undefined;
-  const companyId =
-    typeof sanitized.companyId === 'string' ? sanitized.companyId : undefined;
-  const hasContactId =
-    typeof sanitized.contactId === 'string' &&
-    sanitized.contactId.trim().length > 0;
-  const hasInlineContact = sanitized.contact !== undefined;
-  const hasDonorId =
-    typeof sanitized.donorId === 'string' && sanitized.donorId.trim().length > 0;
-  const hasDonorName =
-    typeof sanitized.donorFirstName === 'string' &&
-    sanitized.donorFirstName.trim().length > 0 &&
-    typeof sanitized.donorLastName === 'string' &&
-    sanitized.donorLastName.trim().length > 0;
-  const isOrgIntent =
-    giftIntent !== undefined && COMPANY_ORG_INTENTS.has(giftIntent);
-
-  if (isOrgIntent) {
-    if (!companyId) {
-      throw new BadRequestException(
-        'companyId is required when giftIntent is grant or corporateInKind',
-      );
-    }
-    if (hasContactId) {
-      delete sanitized.contactId;
-    }
-    if (hasInlineContact) {
-      delete sanitized.contact;
-    }
-  } else if (!hasContactId && !hasInlineContact && !hasDonorId && !hasDonorName) {
-    throw new BadRequestException(
-      'contact, contactId, or donor name is required unless giftIntent is grant or corporateInKind with companyId',
-    );
+  if (body.organizationName !== undefined) {
+    normalizeStringField(sanitized, 'organizationName', body.organizationName);
   }
 
-  return sanitized as GiftStagingCreatePayload;
+  return sanitized as GiftStagingIntakePayload;
 };
 
 export const validateUpdateGiftPayload = (body: unknown): GiftUpdatePayload => {

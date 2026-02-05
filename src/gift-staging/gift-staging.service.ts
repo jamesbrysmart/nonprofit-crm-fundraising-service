@@ -33,6 +33,7 @@ export interface GiftStagingUpdateInput {
   donorFirstName?: string | null;
   donorLastName?: string | null;
   donorEmail?: string | null;
+  organizationName?: string | null;
   amountMicros?: number;
   currencyCode?: string | null;
   feeAmountMicros?: number;
@@ -95,6 +96,7 @@ export interface GiftStagingListItem {
   donorFirstName?: string;
   donorLastName?: string;
   donorEmail?: string;
+  organizationName?: string;
   fundId?: string;
   appealId?: string;
   appealSegmentId?: string;
@@ -480,6 +482,7 @@ export class GiftStagingService {
       donorFirstName: payload.donorFirstName,
       donorLastName: payload.donorLastName,
       donorEmail: payload.donorEmail,
+      organizationName: payload.organizationName,
       amount: payload.amount,
       feeAmount: payload.feeAmount,
       giftDate: payload.giftDate ?? existing.giftDate,
@@ -631,6 +634,7 @@ export class GiftStagingService {
       donorFirstName: entity.donorFirstName,
       donorLastName: entity.donorLastName,
       donorEmail: entity.donorEmail,
+      organizationName: entity.organizationName,
       fundId: entity.fundId,
       appealId: entity.appealId,
       appealSegmentId: entity.appealSegmentId,

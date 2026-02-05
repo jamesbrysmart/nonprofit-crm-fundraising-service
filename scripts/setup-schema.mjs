@@ -658,6 +658,7 @@ async function main() {
     { name: 'donorFirstName', label: 'Donor First Name', type: 'TEXT' },
     { name: 'donorLastName', label: 'Donor Last Name', type: 'TEXT' },
     { name: 'donorEmail', label: 'Donor Email', type: 'TEXT' },
+    { name: 'organizationName', label: 'Organization Name', type: 'TEXT' },
     { name: 'notes', label: 'Notes', type: 'TEXT' },
     { name: 'errorDetail', label: 'Error Detail', type: 'RAW_JSON' },
     { name: 'processingDiagnostics', label: 'Processing Diagnostics', type: 'RAW_JSON' },

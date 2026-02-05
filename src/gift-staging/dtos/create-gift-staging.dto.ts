@@ -99,6 +99,10 @@ export class CreateGiftStagingDto {
 
   @IsOptional()
   @IsString()
+  organizationName?: string;
+
+  @IsOptional()
+  @IsString()
   giftBatchId?: string;
 
   @IsOptional()
