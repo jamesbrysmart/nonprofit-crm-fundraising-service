@@ -620,6 +620,39 @@ async function main() {
     });
   }
 
+  console.log('--- Setting up Gift Batch Object ---');
+  const giftBatchObjectId = await ensureObject({
+    nameSingular: 'giftBatch',
+    namePlural: 'giftBatches',
+    labelSingular: 'Gift Batch',
+    labelPlural: 'Gift Batches',
+    icon: 'IconInbox',
+    description:
+      'Represents an admin-defined batch of gifts for review, bulk actions, and processing.',
+  });
+
+  const giftBatchFields = [
+    { name: 'source', label: 'Source', type: 'TEXT' },
+    { name: 'status', label: 'Status', type: 'TEXT' },
+    { name: 'trustPosture', label: 'Trust Posture', type: 'TEXT' },
+    { name: 'expectedCount', label: 'Expected Count', type: 'NUMBER' },
+    { name: 'expectedAmount', label: 'Expected Amount', type: 'CURRENCY' },
+    { name: 'totalCount', label: 'Total Count', type: 'NUMBER' },
+    { name: 'processedCount', label: 'Processed Count', type: 'NUMBER' },
+    { name: 'totalAmount', label: 'Total Amount', type: 'CURRENCY' },
+    { name: 'processedAmount', label: 'Processed Amount', type: 'CURRENCY' },
+    { name: 'notes', label: 'Notes', type: 'TEXT' },
+  ];
+
+  for (const field of giftBatchFields) {
+    await createField({
+      objectMetadataId: giftBatchObjectId,
+      name: field.name,
+      label: field.label,
+      type: field.type,
+    });
+  }
+
   console.log('--- Setting up Gift Staging Object ---');
   const giftStagingObjectId = await ensureObject({
     nameSingular: 'giftStaging',
@@ -651,7 +684,6 @@ async function main() {
     { name: 'processingStatus', label: 'Processing Status', type: 'TEXT' },
     { name: 'autoProcess', label: 'Auto Process', type: 'BOOLEAN' },
     { name: 'giftAidEligible', label: 'Gift Aid Eligible', type: 'BOOLEAN' },
-    { name: 'giftBatchId', label: 'Gift Batch ID', type: 'TEXT' },
     { name: 'provider', label: 'Provider', type: 'TEXT' },
     { name: 'providerPaymentId', label: 'Provider Payment ID', type: 'TEXT' },
     { name: 'providerContext', label: 'Provider Context', type: 'RAW_JSON' },
@@ -660,7 +692,7 @@ async function main() {
     { name: 'donorEmail', label: 'Donor Email', type: 'TEXT' },
     { name: 'organizationName', label: 'Organization Name', type: 'TEXT' },
     { name: 'notes', label: 'Notes', type: 'TEXT' },
-    { name: 'errorDetail', label: 'Error Detail', type: 'RAW_JSON' },
+    { name: 'errorDetail', label: 'Error Detail', type: 'TEXT' },
     { name: 'processingDiagnostics', label: 'Processing Diagnostics', type: 'RAW_JSON' },
     { name: 'rawPayload', label: 'Raw Payload', type: 'RAW_JSON' },
     { name: 'giftIntent', label: 'Gift Intent', type: 'TEXT' },
@@ -879,6 +911,18 @@ async function main() {
       targetObjectMetadataId: giftPayoutObjectId,
       targetFieldLabel: 'Gift Staging Rows',
       targetFieldIcon: 'IconReceipt2',
+    },
+  });
+
+  await ensureRelationField({
+    name: 'giftBatch',
+    label: 'Gift Batch',
+    objectMetadataId: giftStagingObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: giftBatchObjectId,
+      targetFieldLabel: 'Gift Staging Rows',
+      targetFieldIcon: 'IconInbox',
     },
   });
 
