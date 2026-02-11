@@ -50,7 +50,7 @@ export interface NormalizedGiftCreatePayload extends Record<string, unknown> {
   receiptError?: string;
   receiptDedupeKey?: string;
   receiptSentAt?: string;
-  processingDiagnostics?: ProcessingDiagnostics;
+  processingDiagnostics?: ProcessingDiagnostics | Record<string, unknown>;
 }
 
 export interface GiftStagingRecord {

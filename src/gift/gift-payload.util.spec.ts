@@ -1,7 +1,7 @@
 import { buildTwentyGiftPayload } from './gift-payload.util';
 
 describe('buildTwentyGiftPayload', () => {
-  it('preserves optional attribution and batch fields when present', () => {
+  it('preserves optional attribution fields when present', () => {
     const payload = {
       amount: { currencyCode: 'GBP', amountMicros: 25_000_000 },
       donorId: 'person-1',
@@ -9,7 +9,6 @@ describe('buildTwentyGiftPayload', () => {
       appealId: 'appeal-456',
       appealSegmentId: 'segment-789',
       trackingCodeId: 'track-001',
-      giftBatchId: 'batch-abc',
       giftAidEligible: true,
       expectedAt: '2025-02-02',
       giftDate: '2025-02-01',
@@ -23,7 +22,6 @@ describe('buildTwentyGiftPayload', () => {
       appealId: 'appeal-456',
       appealSegmentId: 'segment-789',
       trackingCodeId: 'track-001',
-      giftBatchId: 'batch-abc',
       giftAidEligible: true,
       expectedAt: '2025-02-02',
     });

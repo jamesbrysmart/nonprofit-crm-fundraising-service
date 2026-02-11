@@ -6,6 +6,7 @@ import * as giftValidation from './gift.validation';
 import type { GiftCreatePayload } from './gift.validation';
 import { NormalizedGiftCreatePayload } from './gift.types';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { PersonIdentityService } from '../identity-resolution/person-identity.service';
 
 describe('GiftService - staging auto process', () => {
   let giftService: GiftService;
@@ -25,6 +26,7 @@ describe('GiftService - staging auto process', () => {
   let resolveAutoProcessIntentMock: jest.MockedFunction<
     GiftStagingService['resolveAutoProcessIntent']
   >;
+  let personIdentityService: jest.Mocked<PersonIdentityService>;
 
   beforeEach(() => {
     twentyRequestMock = jest.fn();
@@ -51,6 +53,12 @@ describe('GiftService - staging auto process', () => {
         (value: NormalizedGiftCreatePayload) => value,
       ),
     } as unknown as jest.Mocked<ReceiptPolicyService>;
+    personIdentityService = {
+      createPerson: jest.fn(),
+      createPeopleBatch: jest.fn(),
+      findExistingPersonMatch: jest.fn(),
+      lookupDuplicateCandidates: jest.fn(),
+    } as unknown as jest.Mocked<PersonIdentityService>;
 
     jest.spyOn(Logger.prototype, 'log').mockImplementation(jest.fn());
     jest.spyOn(Logger.prototype, 'warn').mockImplementation(jest.fn());
@@ -60,6 +68,7 @@ describe('GiftService - staging auto process', () => {
       twentyApiService,
       giftStagingService,
       receiptPolicyService,
+      personIdentityService,
     );
 
     resolveAutoProcessIntentMock.mockImplementation((payload) =>
