@@ -1,6 +1,4 @@
 import {
-  BadRequestException,
-  HttpException,
   Injectable,
   Logger,
 } from '@nestjs/common';
@@ -33,13 +31,10 @@ import {
   IdentityConfidence,
 } from './gift.types';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
-
-interface ExistingPersonMatch {
-  personId: string;
-  matchedBy: 'email' | 'name';
-  confidence?: number;
-  candidateIds?: string[];
-}
+import {
+  ExistingPersonMatch,
+  PersonIdentityService,
+} from '../identity-resolution/person-identity.service';
 
 const ORG_INTENTS = new Set(['grant', 'corporateInKind']);
 const RECURRING_INTENTS = new Set(['recurring']);
@@ -54,6 +49,7 @@ export class GiftService {
     private readonly twentyApiService: TwentyApiService,
     private readonly giftStagingService: GiftStagingService,
     private readonly receiptPolicyService: ReceiptPolicyService,
+    private readonly personIdentityService: PersonIdentityService,
   ) {}
 
   async normalizeCreateGiftPayload(
@@ -423,257 +419,25 @@ export class GiftService {
   private async createPerson(
     contact: Record<string, unknown>,
   ): Promise<string> {
-    const firstName =
-      typeof contact.firstName === 'string'
-        ? contact.firstName.trim()
-        : undefined;
-    const lastName =
-      typeof contact.lastName === 'string'
-        ? contact.lastName.trim()
-        : undefined;
-    const email =
-      typeof contact.email === 'string' && contact.email.trim().length > 0
-        ? contact.email.trim()
-        : undefined;
-
-    if (!firstName || !lastName) {
-      throw new BadRequestException(
-        'contact.firstName and contact.lastName must be provided',
-      );
-    }
-
-    const personPayload: Record<string, unknown> = {
-      name: {
-        firstName,
-        lastName,
-      },
-    };
-
-    if (email) {
-      personPayload.emails = {
-        primaryEmail: email,
-      };
-    }
-
-    const response = await this.twentyApiService.request(
-      'POST',
-      '/people',
-      personPayload,
-      this.logContext,
-    );
-    const personId = this.extractPersonId(response);
-    if (typeof personId !== 'string' || personId.length === 0) {
-      this.loggerInstance.error('Failed to create contact in Twenty', {
-        event: 'twenty_create_person_missing_id',
-        response,
-      });
-      throw new HttpException('Failed to create contact in Twenty', 502);
-    }
-
-    return personId;
+    return this.personIdentityService.createPerson({
+      firstName:
+        typeof contact.firstName === 'string' ? contact.firstName : undefined,
+      lastName:
+        typeof contact.lastName === 'string' ? contact.lastName : undefined,
+      email: typeof contact.email === 'string' ? contact.email : undefined,
+    });
   }
 
   private async findExistingPersonMatch(
     contact: Record<string, unknown>,
   ): Promise<ExistingPersonMatch | undefined> {
-    const firstName =
-      typeof contact.firstName === 'string'
-        ? contact.firstName.trim()
-        : undefined;
-    const lastName =
-      typeof contact.lastName === 'string'
-        ? contact.lastName.trim()
-        : undefined;
-    const email =
-      typeof contact.email === 'string' && contact.email.trim().length > 0
-        ? contact.email.trim()
-        : undefined;
-
-    if (!firstName || !lastName || !email) {
-      return undefined;
-    }
-
-    const requestBody: Record<string, unknown> = {
-      data: [
-        {
-          name: {
-            firstName,
-            lastName,
-          },
-          emails: {
-            primaryEmail: email,
-          },
-        },
-      ],
-    };
-
-    this.loggerInstance.log(
-      `Checking for existing person via /people/duplicates (email=${email})`,
-      this.logContext,
-    );
-
-    try {
-      const response = await this.twentyApiService.request(
-        'POST',
-        '/people/duplicates?depth=0',
-        requestBody,
-        this.logContext,
-      );
-
-      this.loggerInstance.log(
-        `Duplicate lookup response: ${this.previewResponse(response)}`,
-        this.logContext,
-      );
-
-      const match = this.extractDuplicatePersonMatch(response, email);
-      if (match) {
-        return match;
-      }
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'unknown error resolving existing person';
-      this.loggerInstance.warn(
-        `Failed to query duplicates for contact email=${email}: ${message}`,
-        this.logContext,
-      );
-    }
-
-    return undefined;
-  }
-
-  private extractDuplicatePersonMatch(
-    response: unknown,
-    email?: string,
-  ): ExistingPersonMatch | undefined {
-    if (!response || typeof response !== 'object') {
-      return undefined;
-    }
-
-    const data = (response as Record<string, unknown>).data;
-    if (!Array.isArray(data) || data.length === 0) {
-      return undefined;
-    }
-
-    const normalizedEmail = email?.trim().toLowerCase();
-    const candidateIds = new Set<string>();
-    let emailMatchedId: string | undefined;
-    let fallbackId: string | undefined;
-
-    for (const entry of data) {
-      if (!entry || typeof entry !== 'object') {
-        continue;
-      }
-
-      const duplicates = (entry as Record<string, unknown>).personDuplicates;
-      if (!Array.isArray(duplicates) || duplicates.length === 0) {
-        continue;
-      }
-
-      for (const duplicate of duplicates) {
-        if (!duplicate || typeof duplicate !== 'object') {
-          continue;
-        }
-
-        const duplicateId = (duplicate as Record<string, unknown>).id;
-        if (typeof duplicateId !== 'string' || duplicateId.length === 0) {
-          continue;
-        }
-
-        candidateIds.add(duplicateId);
-
-        if (normalizedEmail) {
-          const emails = (duplicate as Record<string, unknown>).emails;
-          if (emails && typeof emails === 'object') {
-            const primaryEmail = (emails as Record<string, unknown>)
-              .primaryEmail;
-            if (
-              typeof primaryEmail === 'string' &&
-              primaryEmail.trim().toLowerCase() === normalizedEmail
-            ) {
-              emailMatchedId = duplicateId;
-              break;
-            }
-          }
-        }
-
-        if (!fallbackId) {
-          fallbackId = duplicateId;
-        }
-      }
-
-      if (emailMatchedId) {
-        break;
-      }
-    }
-
-    const candidateList = Array.from(candidateIds);
-
-    if (emailMatchedId) {
-      return {
-        personId: emailMatchedId,
-        matchedBy: 'email',
-        confidence: 1,
-        candidateIds: candidateList,
-      };
-    }
-
-    if (fallbackId) {
-      return {
-        personId: fallbackId,
-        matchedBy: 'name',
-        confidence: 0.5,
-        candidateIds: candidateList,
-      };
-    }
-
-    return undefined;
-  }
-
-  private previewResponse(response: unknown): string {
-    try {
-      const serialized = JSON.stringify(response);
-      if (!serialized) {
-        return '[empty response]';
-      }
-      return serialized.length > 500
-        ? `${serialized.slice(0, 500)}…`
-        : serialized;
-    } catch (error) {
-      return `[unserializable response: ${error instanceof Error ? error.message : error}]`;
-    }
-  }
-
-  private extractPersonId(response: unknown): string | undefined {
-    if (!response || typeof response !== 'object') {
-      return undefined;
-    }
-
-    const data = (response as Record<string, unknown>).data;
-    if (!data || typeof data !== 'object') {
-      return undefined;
-    }
-
-    const createPerson = (data as Record<string, unknown>).createPerson;
-    if (!createPerson || typeof createPerson !== 'object') {
-      return undefined;
-    }
-
-    const directId = (createPerson as Record<string, unknown>).id;
-    if (typeof directId === 'string' && directId.length > 0) {
-      return directId;
-    }
-
-    const nestedPerson = (createPerson as Record<string, unknown>).person;
-    if (nestedPerson && typeof nestedPerson === 'object') {
-      const nestedId = (nestedPerson as Record<string, unknown>).id;
-      if (typeof nestedId === 'string' && nestedId.length > 0) {
-        return nestedId;
-      }
-    }
-
-    return undefined;
+    return this.personIdentityService.findExistingPersonMatch({
+      firstName:
+        typeof contact.firstName === 'string' ? contact.firstName : undefined,
+      lastName:
+        typeof contact.lastName === 'string' ? contact.lastName : undefined,
+      email: typeof contact.email === 'string' ? contact.email : undefined,
+    });
   }
 
   private async createGiftInTwenty(
@@ -961,7 +725,7 @@ export class GiftService {
 
   private buildStagingAcknowledgementResponse(
     record: GiftStagingRecord,
-    processingDiagnostics?: ProcessingDiagnostics,
+    processingDiagnostics?: ProcessingDiagnostics | Record<string, unknown>,
   ): Record<string, unknown> {
     const processingStatus = record.processingStatus
       ? record.processingStatus

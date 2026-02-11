@@ -14,6 +14,7 @@ import { HouseholdModule } from './household/household.module';
 import { OpportunityModule } from './opportunity/opportunity.module';
 import { CompanyModule } from './company/company.module';
 import { GiftPayoutModule } from './gift-payout/gift-payout.module';
+import { GiftBatchModule } from './gift-batch/gift-batch.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { GiftPayoutModule } from './gift-payout/gift-payout.module';
     OpportunityModule,
     CompanyModule,
     GiftPayoutModule,
+    GiftBatchModule,
   ],
   controllers: [HealthController],
   providers: [],
