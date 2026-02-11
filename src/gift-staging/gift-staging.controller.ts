@@ -96,6 +96,7 @@ export class GiftStagingController {
       limit: dto.limit,
       sort: dto.sort,
       recurringAgreementId: dto.recurringAgreementId,
+      giftBatchId: dto.giftBatchId,
     };
 
     return this.giftStagingService.listGiftStaging(normalizedQuery);

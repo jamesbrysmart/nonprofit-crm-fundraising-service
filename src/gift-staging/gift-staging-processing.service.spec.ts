@@ -60,7 +60,7 @@ describe('GiftStagingProcessingService (manual processing)', () => {
 
   beforeEach(() => {
     getGiftStagingByIdMock = jest.fn();
-    markProcessedByIdMock = jest.fn().mockResolvedValue(undefined);
+    markProcessedByIdMock = jest.fn().mockResolvedValue(true);
     updateStatusByIdMock = jest.fn().mockResolvedValue(undefined);
     updateGiftStagingPayloadMock = jest.fn().mockResolvedValue(undefined);
 
@@ -186,6 +186,30 @@ describe('GiftStagingProcessingService (manual processing)', () => {
     });
     expect(twentyRequestMock).toHaveBeenCalled();
     expect(markProcessedByIdMock).toHaveBeenCalledWith('stg-123', 'gift-200');
+  });
+
+  it('returns error when gift is created but staging writeback fails', async () => {
+    getGiftStagingByIdMock.mockResolvedValue({
+      ...baseStaging,
+      validationStatus: 'pending',
+      dedupeStatus: 'needs_review',
+    });
+    twentyRequestMock.mockResolvedValue({
+      data: { createGift: { id: 'gift-200' } },
+    });
+    markProcessedByIdMock.mockResolvedValue(false);
+
+    const result = await service.processGift({ stagingId: 'stg-123' });
+
+    expect(result).toEqual({
+      status: 'error',
+      stagingId: 'stg-123',
+      error: 'gift_api_failed',
+    });
+    expect(updateStatusByIdMock).toHaveBeenCalledWith('stg-123', {
+      processingStatus: 'process_failed',
+      errorDetail: 'Gift created (gift-200) but staging writeback failed',
+    });
   });
 
   it('defers when raw payload is missing', async () => {

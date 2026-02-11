@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { ConfigService } from '@nestjs/config';
 import { StructuredLoggerService } from '../logging/structured-logger.service';
@@ -22,9 +22,41 @@ export interface GiftStagingStatusUpdate {
   processingStatus?: string;
   validationStatus?: string;
   dedupeStatus?: string;
-  errorDetail?: string;
+  errorDetail?: string | null;
   rawPayload?: string;
-  giftBatchId?: string;
+  giftBatchId?: string | null;
+}
+
+export type GiftStagingPatchInput = Partial<
+  GiftStagingUpdateInput &
+    GiftStagingStatusUpdate & {
+      giftId?: string;
+    }
+>;
+
+export interface GiftStagingBatchPatchResult {
+  requestedCount: number;
+  updatedCount: number;
+}
+
+export interface GiftStagingBatchUpsertRecordInput {
+  id: string;
+  updates: GiftStagingPatchInput;
+}
+
+export interface GiftStagingBatchUpsertResult {
+  requestedCount: number;
+  upsertedCount: number;
+  upsertedIds: string[];
+}
+
+export interface GiftStagingBatchUpsertOptions {
+  trustIds?: boolean;
+}
+
+interface NormalizedBatchUpsertRecord {
+  id: string;
+  payload: Record<string, unknown>;
 }
 
 export interface GiftStagingUpdateInput {
@@ -57,6 +89,7 @@ export interface GiftStagingUpdateInput {
   errorDetail?: string | null;
   giftBatchId?: string | null;
   giftPayoutId?: string | null;
+  processingDiagnostics?: Record<string, unknown> | null;
 }
 
 export interface GiftStagingListQuery {
@@ -344,16 +377,16 @@ export class GiftStagingService {
     await this.markProcessedById(record.id, giftId);
   }
 
-  async markProcessedById(stagingId: string, giftId: string): Promise<void> {
+  async markProcessedById(stagingId: string, giftId: string): Promise<boolean> {
     if (
       !this.enabled ||
       typeof stagingId !== 'string' ||
       stagingId.trim().length === 0
     ) {
-      return;
+      return false;
     }
 
-    await this.patchProcessed(stagingId, giftId);
+    return this.patchProcessed(stagingId, giftId);
   }
 
   async updateStatusById(
@@ -368,22 +401,30 @@ export class GiftStagingService {
       return;
     }
 
-    const resolvedUpdates = { ...updates };
+    await this.patchGiftStagingById(stagingId, {
+      processingStatus: updates.processingStatus,
+      validationStatus: updates.validationStatus,
+      dedupeStatus: updates.dedupeStatus,
+      errorDetail: updates.errorDetail,
+      rawPayload: updates.rawPayload,
+      giftBatchId: updates.giftBatchId,
+    });
+  }
 
-    if (resolvedUpdates.rawPayload === undefined) {
-      const existing = await this.getGiftStagingById(stagingId);
-      if (existing?.rawPayload) {
-        resolvedUpdates.rawPayload = existing.rawPayload;
-      }
+  async patchGiftStagingById(
+    stagingId: string,
+    updates: GiftStagingPatchInput,
+  ): Promise<void> {
+    if (
+      !this.enabled ||
+      typeof stagingId !== 'string' ||
+      stagingId.trim().length === 0
+    ) {
+      return;
     }
 
     const payload = this.pruneUndefinedValues({
-      processingStatus: resolvedUpdates.processingStatus,
-      validationStatus: resolvedUpdates.validationStatus,
-      dedupeStatus: resolvedUpdates.dedupeStatus,
-      errorDetail: resolvedUpdates.errorDetail,
-      rawPayload: resolvedUpdates.rawPayload,
-      giftBatchId: resolvedUpdates.giftBatchId,
+      ...updates,
     });
 
     if (Object.keys(payload).length === 0) {
@@ -391,6 +432,127 @@ export class GiftStagingService {
     }
 
     await this.giftStagingApiClient.patch(stagingId, payload);
+  }
+
+  async patchGiftStagingBatchByIds(
+    stagingIds: string[],
+    updates: GiftStagingPatchInput,
+  ): Promise<GiftStagingBatchPatchResult> {
+    if (!this.enabled) {
+      return {
+        requestedCount: 0,
+        updatedCount: 0,
+      };
+    }
+
+    const normalizedIds = this.normalizeBatchPatchIds(stagingIds);
+    if (normalizedIds.length === 0) {
+      throw new BadRequestException('stagingIds must include at least one id');
+    }
+
+    if (normalizedIds.length > 60) {
+      throw new BadRequestException(
+        'stagingIds must include at most 60 ids per batch update',
+      );
+    }
+
+    const payload = this.pruneUndefinedValues({
+      ...updates,
+    });
+    if (Object.keys(payload).length === 0) {
+      throw new BadRequestException('batch update payload cannot be empty');
+    }
+
+    const filter = `id[in]:[${normalizedIds
+      .map((id) => this.quoteFilterString(id))
+      .join(',')}]`;
+    const path = this.buildPath('/batch/giftStagings', { filter });
+    const response = await this.twentyApiService.request(
+      'PATCH',
+      path,
+      payload,
+      GiftStagingService.name,
+    );
+
+    const body =
+      response && typeof response === 'object'
+        ? (response as { data?: { updateGiftStagings?: unknown[] } })
+        : undefined;
+    const updated = Array.isArray(body?.data?.updateGiftStagings)
+      ? body.data.updateGiftStagings.length
+      : 0;
+
+    return {
+      requestedCount: normalizedIds.length,
+      updatedCount: updated,
+    };
+  }
+
+  async upsertGiftStagingBatch(
+    records: GiftStagingBatchUpsertRecordInput[],
+    allowedIds?: ReadonlySet<string>,
+    options: GiftStagingBatchUpsertOptions = {},
+  ): Promise<GiftStagingBatchUpsertResult> {
+    if (!this.enabled) {
+      return {
+        requestedCount: 0,
+        upsertedCount: 0,
+        upsertedIds: [],
+      };
+    }
+
+    if (!Array.isArray(records) || records.length === 0) {
+      throw new BadRequestException('records must include at least one row');
+    }
+
+    if (records.length > 60) {
+      throw new BadRequestException('records must include at most 60 rows per batch upsert');
+    }
+
+    const normalizedRecords = records.map((record) =>
+      this.normalizeBatchUpsertRecord(record),
+    );
+    this.ensureBatchUpsertIdsUnique(normalizedRecords);
+
+    if (allowedIds) {
+      for (const record of normalizedRecords) {
+        if (!allowedIds.has(record.id)) {
+          throw new BadRequestException(
+            `record id "${record.id}" is outside allowed id set`,
+          );
+        }
+      }
+    }
+
+    if (options.trustIds && !allowedIds) {
+      throw new BadRequestException(
+        'trustIds mode requires an allowed id set',
+      );
+    }
+
+    const requestedIds = normalizedRecords.map((record) => record.id);
+    if (!options.trustIds) {
+      await this.ensureExistingGiftStagingIds(requestedIds);
+    }
+
+    const response = await this.twentyApiService.request(
+      'POST',
+      '/batch/giftStagings?upsert=true',
+      normalizedRecords.map((record) => ({
+        id: record.id,
+        ...record.payload,
+      })),
+      GiftStagingService.name,
+    );
+
+    const upsertedIds = this.extractBatchUpsertIds(response);
+    this.ensureBatchUpsertResponseMatches(requestedIds, upsertedIds);
+
+    return {
+      requestedCount: requestedIds.length,
+      upsertedCount: upsertedIds.length,
+      upsertedIds,
+    };
   }
 
   async updateGiftStagingPayload(
@@ -438,7 +600,7 @@ export class GiftStagingService {
   private async patchProcessed(
     stagingId: string,
     giftId: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.giftStagingApiClient.patch(stagingId, {
         processingStatus: 'processed',
@@ -456,6 +618,7 @@ export class GiftStagingService {
         },
         GiftStagingService.name,
       );
+      return true;
     } catch (error) {
       this.structuredLogger.warn(
         'Failed to update gift staging record after processing',
@@ -467,6 +630,7 @@ export class GiftStagingService {
         },
         GiftStagingService.name,
       );
+      return false;
     }
   }
 
@@ -506,21 +670,27 @@ export class GiftStagingService {
           : payload.giftAidEligible,
       giftBatchId:
         updates.giftBatchId !== undefined
-          ? this.normalizeNullableString(updates.giftBatchId)
+          ? this.normalizeNullableStringForPatch(updates.giftBatchId)
           : (payload.giftBatchId ?? existing.giftBatchId),
       processingStatus: updates.processingStatus,
       validationStatus: updates.validationStatus,
       dedupeStatus: updates.dedupeStatus,
       errorDetail: updates.errorDetail,
+      processingDiagnostics:
+        updates.processingDiagnostics !== undefined
+          ? updates.processingDiagnostics
+          : payload.processingDiagnostics,
       rawPayload,
     };
 
     return this.pruneUndefinedValues(body);
   }
 
-  private normalizeNullableString(value?: string | null): string | undefined {
+  private normalizeNullableStringForPatch(
+    value?: string | null,
+  ): string | null | undefined {
     if (value === null) {
-      return undefined;
+      return null;
     }
     if (typeof value !== 'string') {
       return undefined;
@@ -550,7 +720,7 @@ export class GiftStagingService {
   private pruneUndefinedValues<T extends Record<string, unknown>>(input: T): T {
     const output: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input)) {
-      if (value !== undefined && value !== null && value !== '') {
+      if (value !== undefined && value !== '') {
         output[key] = value;
       }
     }
@@ -584,27 +754,268 @@ export class GiftStagingService {
       params.limit = query.limit.toString();
     }
     if (query.cursor) {
-      params.cursor = query.cursor;
+      params.starting_after = query.cursor;
     }
-    if (query.statuses?.length) {
-      params.statuses = query.statuses.join(',');
+
+    const orderBy = this.buildTwentyOrderBy(query.sort);
+    if (orderBy) {
+      params.order_by = orderBy;
     }
-    if (query.intakeSources?.length) {
-      params.intakeSources = query.intakeSources.join(',');
+
+    const filter = this.buildTwentyFilterQuery(query);
+    if (filter) {
+      params.filter = filter;
     }
-    if (query.search) {
-      params.search = query.search;
-    }
-    if (query.sort) {
-      params.sort = query.sort;
-    }
-    if (query.recurringAgreementId) {
-      params.recurringAgreementId = query.recurringAgreementId;
-    }
-    if (query.giftBatchId) {
-      params.giftBatchId = query.giftBatchId;
-    }
+
     return params;
+  }
+
+  private buildTwentyOrderBy(sort?: string): string | undefined {
+    if (!sort) {
+      return undefined;
+    }
+
+    const [fieldRaw, directionRaw] = sort.split(':');
+    const field = fieldRaw?.trim();
+    if (!field) {
+      return undefined;
+    }
+
+    const direction =
+      directionRaw === 'asc' ? 'AscNullsFirst' : 'DescNullsLast';
+
+    return `${field}[${direction}]`;
+  }
+
+  private buildTwentyFilterQuery(query: GiftStagingListQuery): string | undefined {
+    const filters: string[] = [];
+
+    const statusFilter = this.buildInFilter('processingStatus', query.statuses);
+    if (statusFilter) {
+      filters.push(statusFilter);
+    }
+
+    const intakeSourceFilter = this.buildInFilter(
+      'intakeSource',
+      query.intakeSources,
+    );
+    if (intakeSourceFilter) {
+      filters.push(intakeSourceFilter);
+    }
+
+    const recurringAgreementFilter = this.buildEqFilter(
+      'recurringAgreementId',
+      query.recurringAgreementId,
+    );
+    if (recurringAgreementFilter) {
+      filters.push(recurringAgreementFilter);
+    }
+
+    const giftBatchFilter = this.buildEqFilter('giftBatchId', query.giftBatchId);
+    if (giftBatchFilter) {
+      filters.push(giftBatchFilter);
+    }
+
+    const searchFilter = this.buildSearchFilter(query.search);
+    if (searchFilter) {
+      filters.push(searchFilter);
+    }
+
+    return filters.length > 0 ? filters.join(',') : undefined;
+  }
+
+  private buildEqFilter(field: string, value?: string): string | undefined {
+    if (!value) {
+      return undefined;
+    }
+    return `${field}[eq]:${this.quoteFilterString(value)}`;
+  }
+
+  private buildInFilter(field: string, values?: string[]): string | undefined {
+    if (!Array.isArray(values) || values.length === 0) {
+      return undefined;
+    }
+
+    const normalizedValues = values
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
+
+    if (normalizedValues.length === 0) {
+      return undefined;
+    }
+
+    const serializedValues = normalizedValues
+      .map((value) => this.quoteFilterString(value))
+      .join(',');
+
+    return `${field}[in]:[${serializedValues}]`;
+  }
+
+  private buildSearchFilter(search?: string): string | undefined {
+    if (!search) {
+      return undefined;
+    }
+
+    const term = search.trim();
+    if (term.length === 0) {
+      return undefined;
+    }
+
+    const wildcard = this.quoteFilterString(`%${term}%`);
+    const searchableFields = [
+      'externalId',
+      'sourceFingerprint',
+      'donorFirstName',
+      'donorLastName',
+      'donorEmail',
+      'organizationName',
+    ];
+
+    const predicates = searchableFields.map(
+      (field) => `${field}[ilike]:${wildcard}`,
+    );
+
+    return `or(${predicates.join(',')})`;
+  }
+
+  private quoteFilterString(value: string): string {
+    return JSON.stringify(value);
+  }
+
+  private normalizeBatchPatchIds(stagingIds: string[]): string[] {
+    const unique = new Set<string>();
+    for (const id of stagingIds) {
+      if (typeof id !== 'string') {
+        continue;
+      }
+      const trimmed = id.trim();
+      if (trimmed.length > 0) {
+        unique.add(trimmed);
+      }
+    }
+    return Array.from(unique);
+  }
+
+  private normalizeBatchUpsertRecord(
+    record: GiftStagingBatchUpsertRecordInput,
+  ): NormalizedBatchUpsertRecord {
+    if (!record || typeof record !== 'object') {
+      throw new BadRequestException('each record must be an object');
+    }
+
+    const id =
+      typeof record.id === 'string' && record.id.trim().length > 0
+        ? record.id.trim()
+        : undefined;
+
+    if (!id) {
+      throw new BadRequestException('each record must include a non-empty id');
+    }
+
+    const updates =
+      record.updates && typeof record.updates === 'object'
+        ? this.pruneUndefinedValues({
+            ...record.updates,
+          })
+        : {};
+
+    if (Object.keys(updates).length === 0) {
+      throw new BadRequestException(`record "${id}" update payload cannot be empty`);
+    }
+
+    return {
+      id,
+      payload: updates,
+    };
+  }
+
+  private ensureBatchUpsertIdsUnique(
+    records: NormalizedBatchUpsertRecord[],
+  ): void {
+    const seen = new Set<string>();
+    for (const record of records) {
+      const id = record.id;
+      if (seen.has(id)) {
+        throw new BadRequestException(`duplicate id "${id}" in batch upsert payload`);
+      }
+      seen.add(id);
+    }
+  }
+
+  private async ensureExistingGiftStagingIds(stagingIds: string[]): Promise<void> {
+    const normalizedIds = this.normalizeBatchPatchIds(stagingIds);
+    if (normalizedIds.length === 0) {
+      throw new BadRequestException('stagingIds must include at least one id');
+    }
+
+    const filter = `id[in]:[${normalizedIds
+      .map((id) => this.quoteFilterString(id))
+      .join(',')}]`;
+    const path = this.buildPath('/giftStagings', {
+      limit: normalizedIds.length.toString(),
+      filter,
+    });
+    const listResponse = await this.giftStagingApiClient.list(path);
+    const existingIds = new Set(listResponse.records.map((record) => record.id));
+    const missingIds = normalizedIds.filter((id) => !existingIds.has(id));
+    if (missingIds.length > 0) {
+      throw new BadRequestException(
+        `batch upsert refused: missing gift staging id(s): ${missingIds.join(', ')}`,
+      );
+    }
+  }
+
+  private extractBatchUpsertIds(response: unknown): string[] {
+    if (!response || typeof response !== 'object') {
+      return [];
+    }
+
+    const data = (response as Record<string, unknown>).data;
+    if (!data || typeof data !== 'object') {
+      return [];
+    }
+
+    const createGiftStagings = (data as Record<string, unknown>).createGiftStagings;
+    if (!Array.isArray(createGiftStagings)) {
+      return [];
+    }
+
+    const ids: string[] = [];
+    for (const record of createGiftStagings) {
+      if (!record || typeof record !== 'object') {
+        continue;
+      }
+      const id = (record as Record<string, unknown>).id;
+      if (typeof id === 'string' && id.trim().length > 0) {
+        ids.push(id.trim());
+      }
+    }
+
+    return ids;
+  }
+
+  private ensureBatchUpsertResponseMatches(
+    requestedIds: string[],
+    responseIds: string[],
+  ): void {
+    if (responseIds.length !== requestedIds.length) {
+      throw new BadRequestException(
+        `batch upsert response length mismatch: expected ${requestedIds.length}, got ${responseIds.length}`,
+      );
+    }
+
+    const requestedSet = new Set(requestedIds);
+    const responseSet = new Set(responseIds);
+    if (requestedSet.size !== responseSet.size) {
+      throw new BadRequestException('batch upsert response ids contain duplicates');
+    }
+    for (const id of requestedSet) {
+      if (!responseSet.has(id)) {
+        throw new BadRequestException(
+          `batch upsert response missing requested id "${id}"`,
+        );
+      }
+    }
   }
 
   private toListItem(entity: GiftStagingRecordModel): GiftStagingListItem {

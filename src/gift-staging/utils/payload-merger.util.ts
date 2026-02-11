@@ -80,6 +80,7 @@ const buildPayloadFromEntity = (
     isInKind: entity.isInKind,
     inKindDescription: entity.inKindDescription,
     estimatedValue: entity.estimatedValue,
+    processingDiagnostics: entity.processingDiagnostics,
   };
 
   return payload;
@@ -235,6 +236,14 @@ export const mergePayloadForUpdate = (
       merged.giftPayoutId = payoutId;
     } else {
       delete merged.giftPayoutId;
+    }
+  }
+
+  if (updates.processingDiagnostics !== undefined) {
+    if (isPlainObject(updates.processingDiagnostics)) {
+      merged.processingDiagnostics = updates.processingDiagnostics;
+    } else {
+      delete merged.processingDiagnostics;
     }
   }
 

@@ -326,7 +326,30 @@ export class GiftStagingProcessingService {
       };
     }
 
-    await this.giftStagingService.markProcessedById(stagingId, giftId);
+    const writebackSucceeded = await this.giftStagingService.markProcessedById(
+      stagingId,
+      giftId,
+    );
+    if (!writebackSucceeded) {
+      await this.setProcessingError(
+        stagingId,
+        `Gift created (${giftId}) but staging writeback failed`,
+      );
+      this.structuredLogger.warn(
+        'Gift created but staging writeback failed',
+        {
+          event: 'gift_staging_process_writeback_failed',
+          stagingId,
+          giftId,
+        },
+        this.logContext,
+      );
+      return {
+        status: 'error',
+        stagingId,
+        error: 'gift_api_failed',
+      };
+    }
 
     const agreementId = stagingRecord.recurringAgreementId;
     if (agreementId) {
