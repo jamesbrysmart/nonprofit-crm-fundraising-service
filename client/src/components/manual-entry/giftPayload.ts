@@ -1,7 +1,11 @@
 import { GiftCreatePayload } from '../../api';
 import type { GiftFormState } from '../ManualGiftEntry';
 
-export function buildGiftPayload(state: GiftFormState, existingContactId?: string): GiftCreatePayload {
+export function buildGiftPayload(
+  state: GiftFormState,
+  existingContactId?: string,
+  giftBatchId?: string,
+): GiftCreatePayload {
   const amountValue = Number.parseFloat(state.amountValue);
   if (Number.isNaN(amountValue)) {
     throw new Error('Amount must be numeric');
@@ -20,6 +24,10 @@ export function buildGiftPayload(state: GiftFormState, existingContactId?: strin
     giftDate: state.giftDate,
     name: state.giftName.trim() || undefined,
   };
+
+  if (giftBatchId && giftBatchId.trim().length > 0) {
+    payload.giftBatchId = giftBatchId.trim();
+  }
 
   const appealId = state.appealId.trim();
   if (appealId.length > 0) {

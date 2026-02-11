@@ -22,6 +22,7 @@ export interface GiftCreatePayload {
   appealId?: string;
   giftDate?: string;
   name?: string;
+  giftBatchId?: string;
   contact?: {
     firstName: string;
     lastName: string;

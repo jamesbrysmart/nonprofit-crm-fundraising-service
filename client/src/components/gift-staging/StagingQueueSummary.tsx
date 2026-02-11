@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { GiftBatchProcessRunSnapshot } from '../../api';
 
 interface SummaryProps {
   statusSummary: {
@@ -17,7 +18,7 @@ interface SummaryProps {
   visibleColumns: string[];
   onToggleColumn(key: string): void;
   intakeSummary: Array<{ label: string; count: number }>;
-  batchSummary: Array<{ label: string; count: number }>;
+  batchSummary: Array<{ id: string; label: string; count: number }>;
   batchDiagnosticsSummary: {
     blockers: Array<{ label: string; count: number }>;
     warnings: Array<{ label: string; count: number }>;
@@ -32,12 +33,16 @@ interface SummaryProps {
   isRefreshing: boolean;
   showDuplicatesOnly: boolean;
   highValueOnly: boolean;
+  activeBatchLabel?: string | null;
+  batchProcessRun: GiftBatchProcessRunSnapshot | null;
+  batchProcessBusy: boolean;
   refresh(): Promise<void>;
   onClearFilters(): void;
   onToggleIntakeSource(label: string): void;
-  onSelectBatch(label: string): void;
+  onSelectBatch(batchId: string): void;
   onToggleDuplicates(): void;
   onToggleHighValue(): void;
+  onProcessBatch(): void;
 }
 
 const chipBaseClasses =
@@ -76,12 +81,16 @@ export function StagingQueueSummary({
   isRefreshing,
   showDuplicatesOnly,
   highValueOnly,
+  activeBatchLabel,
+  batchProcessRun,
+  batchProcessBusy,
   refresh,
   onClearFilters,
   onToggleIntakeSource,
   onSelectBatch,
   onToggleDuplicates,
   onToggleHighValue,
+  onProcessBatch,
 }: SummaryProps): JSX.Element {
   const statusPills = useMemo(
     () => [
@@ -114,9 +123,12 @@ export function StagingQueueSummary({
       });
     }
     if (activeBatchId) {
+      const batchLabel =
+        batchSummary.find((batch) => batch.id === activeBatchId)?.label ??
+        activeBatchId;
       chips.push({
         key: 'batch',
-        label: `Batch: ${activeBatchId}`,
+        label: `Batch: ${batchLabel}`,
         onClear: () => onSelectBatch(activeBatchId),
       });
     }
@@ -139,6 +151,7 @@ export function StagingQueueSummary({
     searchValue,
     activeIntakeSources,
     activeBatchId,
+    batchSummary,
     showDuplicatesOnly,
     highValueOnly,
     onSearchChange,
@@ -161,6 +174,18 @@ export function StagingQueueSummary({
           ))}
         </div>
         <div className="f-flex f-flex-wrap f-gap-2">
+          {activeBatchId ? (
+            <button
+              type="button"
+              className="f-btn--secondary"
+              onClick={onProcessBatch}
+              disabled={batchProcessBusy}
+            >
+              {batchProcessBusy
+                ? 'Processing batch…'
+                : `${activeBatchLabel ? `Process/Resume batch: ${activeBatchLabel}` : 'Process/Resume batch'}`}
+            </button>
+          ) : null}
           <a
             href="/objects/giftStagings"
             target="_blank"
@@ -241,14 +266,14 @@ export function StagingQueueSummary({
                     Gift batches
                   </p>
                   <div className="f-flex f-flex-wrap f-gap-2">
-                    {batchSummary.map(({ label, count }) => {
-                      const isActive = activeBatchId === label;
+                    {batchSummary.map(({ id, label, count }) => {
+                      const isActive = activeBatchId === id;
                       return (
                         <button
-                          key={label}
+                          key={id}
                           type="button"
                           className={`${chipBaseClasses} ${isActive ? chipActiveClasses : ''}`}
-                          onClick={() => onSelectBatch(label)}
+                          onClick={() => onSelectBatch(id)}
                         >
                           <span>{label}</span>
                           <span className={countBadgeClasses}>{count}</span>
@@ -371,6 +396,37 @@ export function StagingQueueSummary({
               </span>
             ) : null}
           </div>
+        </div>
+      ) : null}
+
+      {batchProcessRun ? (
+        <div className="f-rounded-lg f-border f-border-slate-200 f-bg-white f-px-3 f-py-2 f-text-xs f-text-slate-600">
+          <div className="f-flex f-flex-wrap f-items-center f-gap-2">
+            <span className="f-font-semibold">Batch process run</span>
+            <code>{batchProcessRun.runId}</code>
+            <span className="f-badge f-bg-slate-200 f-text-ink">
+              {batchProcessRun.status.replace(/_/g, ' ')}
+            </span>
+          </div>
+          <div className="f-mt-1">
+            Attempted {batchProcessRun.progress.attempted} of{' '}
+            {batchProcessRun.progress.totalCandidates}; processed{' '}
+            {batchProcessRun.progress.processed}; deferred{' '}
+            {batchProcessRun.progress.deferred}; errors {batchProcessRun.progress.errors}
+          </div>
+          {batchProcessRun.outcomes.length > 0 ? (
+            <div className="f-mt-1">
+              Recent outcomes:{' '}
+              {batchProcessRun.outcomes
+                .slice(-5)
+                .map((outcome) =>
+                  outcome.reason
+                    ? `${outcome.stagingId} (${outcome.kind}:${outcome.reason})`
+                    : `${outcome.stagingId} (${outcome.kind})`,
+                )
+                .join(', ')}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -28,6 +28,7 @@ export type QueueRow = GiftStagingListItem & {
   formattedDate: string;
   formattedAmount: string;
   donorSummary: string;
+  giftBatchLabel?: string;
   dedupeStatusMeta: { label: string; tone: 'info' | 'success' | 'warning' };
   statusMeta: { label: string; tone: StagingStatusTone };
   eligibilityMeta: { label: string; tone: StagingStatusTone };

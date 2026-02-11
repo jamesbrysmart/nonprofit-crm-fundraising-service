@@ -12,6 +12,7 @@ import {
   getProcessingDiagnosticsDisplay,
   getTrustPostureLabel,
 } from './processingDiagnosticsUtils';
+import { useGiftBatchLookup } from '../../hooks/useGiftBatchLookup';
 
 interface GiftStagingDrawerProps {
   stagingId: string | null;
@@ -76,6 +77,18 @@ export function GiftStagingDrawer({
     () => getProcessingDiagnosticsDisplay(detail?.processingDiagnostics),
     [detail?.processingDiagnostics],
   );
+  const batchLookupIds = useMemo(
+    () => (detail?.giftBatchId ? [detail.giftBatchId] : []),
+    [detail?.giftBatchId],
+  );
+  const batchLookup = useGiftBatchLookup(batchLookupIds);
+  const batchLabel = detail?.giftBatchId
+    ? batchLookup.byId[detail.giftBatchId]?.name ?? detail.giftBatchId
+    : undefined;
+  const batchDisplay =
+    detail?.giftBatchId && batchLabel && batchLabel !== detail.giftBatchId
+      ? `${batchLabel} (${detail.giftBatchId})`
+      : detail?.giftBatchId ?? undefined;
   const trustLabel = getTrustPostureLabel(detail?.intakeSource);
   const donorMatchLabel = useMemo(() => {
     if (!detail) {
@@ -161,7 +174,7 @@ export function GiftStagingDrawer({
                 ) : null}
                 {detail.giftBatchId ? (
                   <span className="f-badge f-bg-slate-200 f-text-ink">
-                    Batch: <code>{detail.giftBatchId}</code>
+                    Batch: <code>{batchDisplay}</code>
                   </span>
                 ) : null}
               </div>

@@ -185,7 +185,9 @@ export function StagingQueueTable({
                   <div className="f-flex f-items-center f-gap-2 f-flex-wrap">
                     <span>{row.intakeSource ?? '—'}</span>
                     {row.giftBatchId ? (
-                      <span className="f-badge f-bg-slate-200 f-text-ink">{row.giftBatchId}</span>
+                      <span className="f-badge f-bg-slate-200 f-text-ink">
+                        {row.giftBatchLabel ?? row.giftBatchId}
+                      </span>
                     ) : null}
                   </div>
                 </td>

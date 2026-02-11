@@ -49,6 +49,14 @@ export function ManualGiftEntry(): JSX.Element {
     searchLoading,
     searchError,
     giftLink,
+    batchOptions,
+    batchLoading,
+    batchError,
+    batchSelection,
+    batchName,
+    batchExpectedCount,
+    batchExpectedAmount,
+    newBatchOption,
     handleChange,
     handleInKindToggle,
     handleSubmit,
@@ -70,6 +78,10 @@ export function ManualGiftEntry(): JSX.Element {
     handleToggleRecurring,
     setRecurringSearch,
     handleSelectRecurring,
+    handleBatchSelectionChange,
+    setBatchName,
+    setBatchExpectedCount,
+    setBatchExpectedAmount,
   } = useManualGiftEntryController();
 
   const handleDetailsChange = (field: string, value: string | boolean) => {
@@ -312,6 +324,88 @@ export function ManualGiftEntry(): JSX.Element {
                 className="f-input"
               />
             </div>
+
+            <div className="f-field">
+              <label htmlFor="giftBatch" className="f-field-label">
+                Gift batch (optional)
+              </label>
+              <select
+                id="giftBatch"
+                name="giftBatch"
+                value={batchSelection}
+                onChange={(event) => handleBatchSelectionChange(event.target.value)}
+                className="f-input"
+                disabled={status.state === 'submitting' || batchLoading}
+              >
+                <option value="">No batch</option>
+                {batchOptions.map((batch) => (
+                  <option key={batch.id} value={batch.id}>
+                    {batch.name || batch.id}
+                  </option>
+                ))}
+                <option value={newBatchOption}>Create new batch…</option>
+              </select>
+              <p className="f-help-text">
+                Use batches when you want to review or process a group of gifts together.
+              </p>
+              {batchError ? (
+                <p className="f-text-xs f-text-danger f-mt-1">{batchError}</p>
+              ) : null}
+            </div>
+
+            {batchSelection === newBatchOption ? (
+              <div className="f-rounded-lg f-border f-border-slate-200 f-bg-white f-p-4 f-space-y-3">
+                <div className="f-field">
+                  <label htmlFor="batchName" className="f-field-label">
+                    Batch name
+                  </label>
+                  <input
+                    id="batchName"
+                    name="batchName"
+                    type="text"
+                    placeholder="Event day gifts"
+                    value={batchName}
+                    onChange={(event) => setBatchName(event.target.value)}
+                    className="f-input"
+                    disabled={status.state === 'submitting'}
+                  />
+                </div>
+                <div className="f-grid f-gap-3 md:f-grid-cols-2">
+                  <div className="f-field">
+                    <label htmlFor="batchExpectedCount" className="f-field-label">
+                      Expected count (optional)
+                    </label>
+                    <input
+                      id="batchExpectedCount"
+                      name="batchExpectedCount"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={batchExpectedCount}
+                      onChange={(event) => setBatchExpectedCount(event.target.value)}
+                      className="f-input"
+                      disabled={status.state === 'submitting'}
+                    />
+                  </div>
+                  <div className="f-field">
+                    <label htmlFor="batchExpectedAmount" className="f-field-label">
+                      Expected amount (optional)
+                    </label>
+                    <input
+                      id="batchExpectedAmount"
+                      name="batchExpectedAmount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={batchExpectedAmount}
+                      onChange={(event) => setBatchExpectedAmount(event.target.value)}
+                      className="f-input"
+                      disabled={status.state === 'submitting'}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </GiftBasicsCard>
           <RecurringAssociationsCard>
             <RecurringAgreementSelector

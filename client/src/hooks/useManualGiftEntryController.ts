@@ -4,10 +4,13 @@ import {
   GiftCreatePayload,
   GiftCreateResponse,
   GiftStagingListItem,
+  GiftBatchRecord,
   PersonDuplicate,
   RecurringAgreementListItem,
   OpportunityRecord,
   createGift,
+  createGiftBatch,
+  fetchGiftBatches,
   fetchGiftStagingList,
   fetchRecurringAgreements,
   findPersonDuplicates,
@@ -55,6 +58,7 @@ export interface ClassifiedDuplicate {
 }
 
 const initialStatus: FormStatus = { state: 'idle' };
+const NEW_BATCH_OPTION = '__new_batch__';
 
 export const createDefaultGiftFormState = (): GiftFormState => ({
   amountValue: '',
@@ -95,6 +99,14 @@ export function useManualGiftEntryController() {
   const [companyLookupBusy, setCompanyLookupBusy] = useState(false);
   const [companyLookupError, setCompanyLookupError] = useState<string | null>(null);
   const [pinnedOpportunity, setPinnedOpportunity] = useState<OpportunityRecord | null>(null);
+  const [batchOptions, setBatchOptions] = useState<GiftBatchRecord[]>([]);
+  const [batchSelection, setBatchSelection] = useState<string>('');
+  const [batchName, setBatchName] = useState('');
+  const [batchExpectedCount, setBatchExpectedCount] = useState('');
+  const [batchExpectedAmount, setBatchExpectedAmount] = useState('');
+  const [createdBatchId, setCreatedBatchId] = useState<string | null>(null);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
   const duplicateLookupTimeout = useRef<number | undefined>(undefined);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -220,6 +232,33 @@ export function useManualGiftEntryController() {
         }
       } catch {
         // ignore failures for initial load
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setBatchLoading(true);
+    setBatchError(null);
+    void (async () => {
+      try {
+        const batches = await fetchGiftBatches({ limit: 25, sort: 'updatedAt:desc' });
+        if (!cancelled) {
+          setBatchOptions(batches);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setBatchError(
+            error instanceof Error ? error.message : 'Failed to load gift batches.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setBatchLoading(false);
+        }
       }
     })();
     return () => {
@@ -486,6 +525,23 @@ export function useManualGiftEntryController() {
     if (isRecurring && !selectedRecurringId) {
       return true;
     }
+    if (batchSelection === NEW_BATCH_OPTION) {
+      if (!batchName.trim()) {
+        return true;
+      }
+      if (
+        batchExpectedCount.trim().length > 0 &&
+        Number.isNaN(Number.parseFloat(batchExpectedCount))
+      ) {
+        return true;
+      }
+      if (
+        batchExpectedAmount.trim().length > 0 &&
+        Number.isNaN(Number.parseFloat(batchExpectedAmount))
+      ) {
+        return true;
+      }
+    }
     return false;
   }, [
     formState.amountValue,
@@ -495,6 +551,10 @@ export function useManualGiftEntryController() {
     isOrganisationFlow,
     isRecurring,
     selectedRecurringId,
+    batchSelection,
+    batchName,
+    batchExpectedCount,
+    batchExpectedAmount,
   ]);
 
   const handleChange = useCallback(
@@ -511,6 +571,88 @@ export function useManualGiftEntryController() {
     },
     [],
   );
+
+  const handleBatchSelectionChange = useCallback((value: string) => {
+    setBatchSelection(value);
+    if (value !== NEW_BATCH_OPTION) {
+      setBatchName('');
+      setBatchExpectedCount('');
+      setBatchExpectedAmount('');
+      setCreatedBatchId(null);
+    }
+  }, []);
+
+  const resolveGiftBatchId = useCallback(async (): Promise<string | undefined> => {
+    if (!batchSelection) {
+      return undefined;
+    }
+    if (batchSelection !== NEW_BATCH_OPTION) {
+      return batchSelection;
+    }
+    if (createdBatchId) {
+      return createdBatchId;
+    }
+
+    const name = batchName.trim();
+    if (!name) {
+      throw new Error('Provide a batch name before submitting.');
+    }
+
+    const expectedCountValue =
+      batchExpectedCount.trim().length > 0
+        ? Number.parseFloat(batchExpectedCount)
+        : undefined;
+    const expectedAmountValue =
+      batchExpectedAmount.trim().length > 0
+        ? Number.parseFloat(batchExpectedAmount)
+        : undefined;
+
+    const newId = await createGiftBatch({
+      name,
+      source: 'manual',
+      status: 'open',
+      trustPosture: 'high',
+      expectedCount: Number.isNaN(expectedCountValue ?? 0)
+        ? undefined
+        : expectedCountValue,
+      expectedAmount:
+        expectedAmountValue !== undefined && !Number.isNaN(expectedAmountValue)
+          ? {
+              value: expectedAmountValue,
+              currencyCode: formState.currencyCode,
+            }
+          : undefined,
+    });
+
+    const newRecord: GiftBatchRecord = {
+      id: newId,
+      name,
+      source: 'manual',
+      status: 'open',
+      trustPosture: 'high',
+      expectedCount:
+        expectedCountValue !== undefined && !Number.isNaN(expectedCountValue)
+          ? expectedCountValue
+          : null,
+      expectedAmount:
+        expectedAmountValue !== undefined && !Number.isNaN(expectedAmountValue)
+          ? { value: expectedAmountValue, currencyCode: formState.currencyCode }
+          : null,
+    };
+
+    setBatchOptions((prev) => [newRecord, ...prev.filter((batch) => batch.id !== newId)]);
+    setCreatedBatchId(newId);
+    setBatchSelection(newId);
+
+    return newId;
+  }, [
+    batchSelection,
+    createdBatchId,
+    batchName,
+    batchExpectedCount,
+    batchExpectedAmount,
+    formState.currencyCode,
+  ]);
 
   const handleInKindToggle = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
     const { checked } = event.target;
@@ -626,6 +768,11 @@ export function useManualGiftEntryController() {
       setIsRecurring(false);
       setSelectedRecurringId(null);
       setRecurringSearch('');
+      setBatchSelection('');
+      setBatchName('');
+      setBatchExpectedCount('');
+      setBatchExpectedAmount('');
+      setCreatedBatchId(null);
       closeSearchModal();
     },
     [closeSearchModal],
@@ -636,8 +783,9 @@ export function useManualGiftEntryController() {
       if (isRecurring && !selectedRecurringId) {
         throw new Error('Select a recurring agreement before creating the gift.');
       }
+      const giftBatchId = await resolveGiftBatchId();
       const payload: GiftCreatePayload = {
-        ...buildGiftPayload(formState, contactId ?? undefined),
+        ...buildGiftPayload(formState, contactId ?? undefined, giftBatchId),
         autoProcess: true,
       };
 
@@ -654,7 +802,7 @@ export function useManualGiftEntryController() {
 
       return giftId;
     },
-    [formState, isRecurring, selectedRecurringId],
+    [formState, isRecurring, selectedRecurringId, resolveGiftBatchId],
   );
 
   const handleSubmit = useCallback(
@@ -831,6 +979,14 @@ export function useManualGiftEntryController() {
     searchLoading,
     searchError,
     giftLink,
+    batchOptions,
+    batchLoading,
+    batchError,
+    batchSelection,
+    batchName,
+    batchExpectedCount,
+    batchExpectedAmount,
+    newBatchOption: NEW_BATCH_OPTION,
     // handlers
     handleChange,
     handleInKindToggle,
@@ -853,5 +1009,9 @@ export function useManualGiftEntryController() {
     handleToggleRecurring,
     setRecurringSearch,
     handleSelectRecurring,
+    handleBatchSelectionChange,
+    setBatchName,
+    setBatchExpectedCount,
+    setBatchExpectedAmount,
   };
 }

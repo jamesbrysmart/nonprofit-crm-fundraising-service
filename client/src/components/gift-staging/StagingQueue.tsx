@@ -1,7 +1,10 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
+  fetchGiftBatchProcessRun,
   GiftStagingListItem,
+  GiftBatchProcessRunSnapshot,
   processGiftStaging,
+  startGiftBatchProcessRun,
   updateGiftStagingStatus,
 } from '../../api';
 import { GiftStagingListFetchOptions, useGiftStagingList } from '../../hooks/useGiftStagingList';
@@ -10,6 +13,7 @@ import { GiftDrawerFocus } from './types';
 import { StagingQueueSummary } from './StagingQueueSummary';
 import { StagingQueueTable } from './StagingQueueTable';
 import { mapQueueRows, HIGH_VALUE_THRESHOLD } from './stagingQueueUtils';
+import { useGiftBatchLookup } from '../../hooks/useGiftBatchLookup';
 
 const COLUMN_OPTIONS = [
   { key: 'stagingId', label: 'Staging ID', required: true },
@@ -50,6 +54,8 @@ export function StagingQueue(): JSX.Element {
   const [highValueOnly, setHighValueOnly] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [visibleColumns, setVisibleColumns] = useState<string[]>(DEFAULT_VISIBLE_COLUMNS);
+  const [batchProcessRun, setBatchProcessRun] = useState<GiftBatchProcessRunSnapshot | null>(null);
+  const [startingBatchRun, setStartingBatchRun] = useState(false);
 
   const openDrawer = useCallback((stagingId: string, focus: GiftDrawerFocus = 'overview') => {
     setSelectedStagingId(stagingId);
@@ -164,6 +170,33 @@ export function StagingQueue(): JSX.Element {
   };
 
   const derivedRows = useMemo(() => mapQueueRows(items), [items]);
+  const batchIds = useMemo(
+    () =>
+      derivedRows
+        .map((row) => row.giftBatchId)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    [derivedRows],
+  );
+  const { byId: batchLookup } = useGiftBatchLookup(batchIds);
+  const batchLabelById = useMemo(() => {
+    const map: Record<string, string> = {};
+    Object.values(batchLookup).forEach((batch) => {
+      if (batch.id) {
+        map[batch.id] = batch.name ?? batch.id;
+      }
+    });
+    return map;
+  }, [batchLookup]);
+  const labeledRows = useMemo(
+    () =>
+      derivedRows.map((row) => ({
+        ...row,
+        giftBatchLabel: row.giftBatchId
+          ? batchLabelById[row.giftBatchId] ?? row.giftBatchId
+          : undefined,
+      })),
+    [derivedRows, batchLabelById],
+  );
 
   useEffect(() => {
     const stored = typeof window !== 'undefined' ? window.localStorage.getItem(COLUMN_STORAGE_KEY) : null;
@@ -210,7 +243,7 @@ export function StagingQueue(): JSX.Element {
   const sortValue = activeFilters.sort ?? 'updatedAt:desc';
 
   const filteredRows = useMemo(() => {
-    let rows = derivedRows;
+    let rows = labeledRows;
     if (activeBatchId) {
       rows = rows.filter((row) => row.giftBatchId === activeBatchId);
     }
@@ -225,13 +258,13 @@ export function StagingQueue(): JSX.Element {
       rows = rows.filter((row) => row.isHighValue);
     }
     return rows;
-  }, [derivedRows, activeBatchId, showDuplicatesOnly, highValueOnly]);
+  }, [labeledRows, activeBatchId, showDuplicatesOnly, highValueOnly]);
 
   useEffect(() => {
-    if (activeBatchId && !derivedRows.some((row) => row.giftBatchId === activeBatchId)) {
+    if (activeBatchId && !labeledRows.some((row) => row.giftBatchId === activeBatchId)) {
       setActiveBatchId(null);
     }
-  }, [derivedRows, activeBatchId]);
+  }, [labeledRows, activeBatchId]);
 
   const toggleColumn = useCallback((key: string) => {
     const column = COLUMN_OPTIONS.find((option) => option.key === key);
@@ -251,7 +284,7 @@ export function StagingQueue(): JSX.Element {
     let eligibleNow = 0;
     let processFailed = 0;
     let processed = 0;
-    derivedRows.forEach((row) => {
+    labeledRows.forEach((row) => {
       const label = row.statusMeta.label;
       if (label === 'Process failed') {
         processFailed += 1;
@@ -264,42 +297,52 @@ export function StagingQueue(): JSX.Element {
       }
     });
     return {
-      total: derivedRows.length,
+      total: labeledRows.length,
       needsAttention,
       eligibleNow,
       processFailed,
       processed,
     };
-  }, [derivedRows]);
+  }, [labeledRows]);
 
   const intakeSummary = useMemo(() => {
     const counts = new Map<string, number>();
-    derivedRows.forEach((row) => {
+    labeledRows.forEach((row) => {
       const key = row.intakeSource?.trim() && row.intakeSource.length > 0 ? row.intakeSource : 'Unknown source';
       counts.set(key, (counts.get(key) ?? 0) + 1);
     });
     return Array.from(counts.entries())
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count);
-  }, [derivedRows]);
+  }, [labeledRows]);
 
   const batchSummary = useMemo(() => {
     const counts = new Map<string, number>();
-    derivedRows.forEach((row) => {
+    labeledRows.forEach((row) => {
       if (row.giftBatchId) {
         counts.set(row.giftBatchId, (counts.get(row.giftBatchId) ?? 0) + 1);
       }
     });
     return Array.from(counts.entries())
-      .map(([label, count]) => ({ label, count }))
+      .map(([id, count]) => ({
+        id,
+        label: batchLabelById[id] ?? id,
+        count,
+      }))
       .sort((a, b) => b.count - a.count);
-  }, [derivedRows]);
+  }, [labeledRows, batchLabelById]);
+  const activeBatchLabel = useMemo(() => {
+    if (!activeBatchId) {
+      return null;
+    }
+    return batchLabelById[activeBatchId] ?? activeBatchId;
+  }, [activeBatchId, batchLabelById]);
 
   const batchDiagnosticsSummary = useMemo(() => {
     if (!activeBatchId) {
       return null;
     }
-    const batchRows = derivedRows.filter((row) => row.giftBatchId === activeBatchId);
+    const batchRows = labeledRows.filter((row) => row.giftBatchId === activeBatchId);
     if (batchRows.length === 0) {
       return null;
     }
@@ -328,7 +371,7 @@ export function StagingQueue(): JSX.Element {
       lowIdentityCount,
       total: batchRows.length,
     };
-  }, [derivedRows, activeBatchId]);
+  }, [labeledRows, activeBatchId]);
 
   const markReady = useCallback(
     async (stagingId: string) => {
@@ -392,6 +435,85 @@ export function StagingQueue(): JSX.Element {
     [markReady, processNow],
   );
 
+  const isBatchRunInFlight =
+    batchProcessRun?.status === 'queued' || batchProcessRun?.status === 'running';
+
+  useEffect(() => {
+    if (!activeBatchId) {
+      setBatchProcessRun(null);
+      return;
+    }
+    if (batchProcessRun && batchProcessRun.batchId !== activeBatchId) {
+      setBatchProcessRun(null);
+    }
+  }, [activeBatchId, batchProcessRun]);
+
+  const processActiveBatch = useCallback(async () => {
+    if (!activeBatchId) {
+      return;
+    }
+    setActionError(null);
+    setStartingBatchRun(true);
+    try {
+      const run = await startGiftBatchProcessRun(activeBatchId);
+      setBatchProcessRun(run);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to start batch processing run.',
+      );
+    } finally {
+      setStartingBatchRun(false);
+    }
+  }, [activeBatchId]);
+
+  const handleMissingRun = useCallback(async () => {
+    setBatchProcessRun(null);
+    setActionError('Batch processing run was interrupted. You can resume the batch.');
+    await refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!batchProcessRun || !activeBatchId) {
+      return;
+    }
+    if (batchProcessRun.batchId !== activeBatchId) {
+      return;
+    }
+    if (batchProcessRun.status !== 'queued' && batchProcessRun.status !== 'running') {
+      return;
+    }
+
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const latest = await fetchGiftBatchProcessRun(activeBatchId, batchProcessRun.runId);
+          if (!cancelled) {
+            setBatchProcessRun(latest);
+            if (latest.status === 'completed' || latest.status === 'completed_with_errors') {
+              await refresh();
+            }
+          }
+        } catch (err) {
+          if (!cancelled) {
+            const message =
+              err instanceof Error ? err.message : 'Failed to refresh batch processing status.';
+            if (message.toLowerCase().includes('not found')) {
+              await handleMissingRun();
+            } else {
+              setActionError(message);
+            }
+          }
+        }
+      })();
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [batchProcessRun, activeBatchId, refresh, handleMissingRun]);
+
   return (
     <>
       <section className="section-unstyled f-space-y-6">
@@ -420,8 +542,14 @@ export function StagingQueue(): JSX.Element {
           onSelectBatch={handleSelectBatch}
           showDuplicatesOnly={showDuplicatesOnly}
           highValueOnly={highValueOnly}
+          activeBatchLabel={activeBatchLabel}
+          batchProcessRun={batchProcessRun}
+          batchProcessBusy={startingBatchRun || Boolean(isBatchRunInFlight)}
           onToggleDuplicates={toggleDuplicatesFilter}
           onToggleHighValue={toggleHighValueFilter}
+          onProcessBatch={() => {
+            void processActiveBatch();
+          }}
         />
 
         <StagingQueueTable
