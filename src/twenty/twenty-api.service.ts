@@ -14,7 +14,9 @@ export class TwentyApiService {
   private readonly twentyApiBaseUrl: string;
   private readonly maxAttempts = 3;
   private readonly retryStatusCodes = new Set([429, 500, 502, 503, 504]);
-  private readonly retryDelaysMs = [250, 500];
+  private readonly defaultRetryDelaysMs = [250, 500];
+  private readonly rateLimitRetryDelaysMs = [1000, 2500];
+  private readonly rateLimitRetryJitterMs = [250, 500];
 
   constructor(
     private readonly configService: ConfigService,
@@ -101,7 +103,7 @@ export class TwentyApiService {
           break;
         }
 
-        const delayMs = this.nextDelay(attempt);
+        const delayMs = this.nextDelay(attempt, this.defaultRetryDelaysMs);
         await this.sleepWithLog(delayMs, attemptDetails, durationMs, context);
         continue;
       }
@@ -219,24 +221,49 @@ export class TwentyApiService {
   }
 
   private computeRetryDelay(response: Response, attempt: number): number {
+    const computedDelayMs = this.computeBaseRetryDelay(response.status, attempt);
     const retryAfter = response.headers.get('retry-after');
+    let retryAfterMs: number | undefined;
+
     if (retryAfter) {
       const parsed = Number.parseFloat(retryAfter);
       if (!Number.isNaN(parsed) && Number.isFinite(parsed)) {
-        return Math.max(parsed, 0) * 1000;
+        retryAfterMs = Math.max(parsed, 0) * 1000;
+      } else {
+        const retryAfterDateMs = Date.parse(retryAfter);
+        if (!Number.isNaN(retryAfterDateMs)) {
+          retryAfterMs = Math.max(0, retryAfterDateMs - Date.now());
+        }
       }
     }
 
-    return this.nextDelay(attempt);
+    if (retryAfterMs !== undefined) {
+      return Math.max(retryAfterMs, computedDelayMs);
+    }
+
+    return computedDelayMs;
   }
 
-  private nextDelay(attempt: number): number {
+  private computeBaseRetryDelay(status: number, attempt: number): number {
+    if (status === 429) {
+      const baseDelay = this.nextDelay(attempt, this.rateLimitRetryDelaysMs);
+      const maxJitter = this.nextDelay(attempt, this.rateLimitRetryJitterMs);
+      return baseDelay + this.computeJitter(maxJitter);
+    }
+
+    return this.nextDelay(attempt, this.defaultRetryDelaysMs);
+  }
+
+  private nextDelay(attempt: number, delays: number[]): number {
     const index = attempt - 1;
-    return (
-      this.retryDelaysMs[index] ??
-      this.retryDelaysMs[this.retryDelaysMs.length - 1] ??
-      0
-    );
+    return delays[index] ?? delays[delays.length - 1] ?? 0;
+  }
+
+  private computeJitter(maxJitterMs: number): number {
+    if (!Number.isFinite(maxJitterMs) || maxJitterMs <= 0) {
+      return 0;
+    }
+    return Math.floor(Math.random() * (maxJitterMs + 1));
   }
 
   private async sleepWithLog(
