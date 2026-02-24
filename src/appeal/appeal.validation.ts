@@ -156,7 +156,8 @@ const normalizeCurrencyAmount = (
     );
   }
 
-  const isMicrosInput = isPlainObject(value) && (value as Record<string, unknown>).amountMicros !== undefined;
+  const isMicrosInput =
+    isPlainObject(value) && value.amountMicros !== undefined;
 
   const numericRaw =
     typeof rawValue === 'number'

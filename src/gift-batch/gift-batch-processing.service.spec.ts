@@ -15,26 +15,48 @@ describe('GiftBatchProcessingService', () => {
   let twentyApiService: jest.Mocked<TwentyApiService>;
   let logger: jest.Mocked<StructuredLoggerService>;
   let configService: jest.Mocked<ConfigService>;
+  let updateGiftBatchMock: jest.MockedFunction<
+    GiftBatchService['updateGiftBatch']
+  >;
+  let markProcessedByIdMock: jest.MockedFunction<
+    GiftStagingService['markProcessedById']
+  >;
+  let upsertGiftStagingBatchMock: jest.MockedFunction<
+    GiftStagingService['upsertGiftStagingBatch']
+  >;
+  let updateStatusByIdMock: jest.MockedFunction<
+    GiftStagingService['updateStatusById']
+  >;
+  let processGiftMock: jest.MockedFunction<
+    GiftStagingProcessingService['processGift']
+  >;
+  let twentyRequestMock: jest.MockedFunction<TwentyApiService['request']>;
 
   beforeEach(() => {
+    updateGiftBatchMock = jest.fn();
     giftBatchService = {
       getGiftBatch: jest.fn(),
-      updateGiftBatch: jest.fn(),
+      updateGiftBatch: updateGiftBatchMock,
     } as unknown as jest.Mocked<GiftBatchService>;
 
+    markProcessedByIdMock = jest.fn();
+    upsertGiftStagingBatchMock = jest.fn();
+    updateStatusByIdMock = jest.fn();
     giftStagingService = {
       listGiftStaging: jest.fn(),
-      markProcessedById: jest.fn(),
-      upsertGiftStagingBatch: jest.fn(),
-      updateStatusById: jest.fn(),
+      markProcessedById: markProcessedByIdMock,
+      upsertGiftStagingBatch: upsertGiftStagingBatchMock,
+      updateStatusById: updateStatusByIdMock,
     } as unknown as jest.Mocked<GiftStagingService>;
 
+    processGiftMock = jest.fn();
     giftStagingProcessingService = {
-      processGift: jest.fn(),
+      processGift: processGiftMock,
     } as unknown as jest.Mocked<GiftStagingProcessingService>;
 
+    twentyRequestMock = jest.fn();
     twentyApiService = {
-      request: jest.fn(),
+      request: twentyRequestMock,
     } as unknown as jest.Mocked<TwentyApiService>;
 
     logger = {
@@ -71,8 +93,8 @@ describe('GiftBatchProcessingService', () => {
       configService,
     );
 
-    giftStagingService.markProcessedById.mockResolvedValue(true);
-    giftStagingService.upsertGiftStagingBatch.mockResolvedValue({
+    markProcessedByIdMock.mockResolvedValue(true);
+    upsertGiftStagingBatchMock.mockResolvedValue({
       requestedCount: 0,
       upsertedCount: 0,
       upsertedIds: [],
@@ -95,6 +117,31 @@ describe('GiftBatchProcessingService', () => {
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
+  };
+
+  const expectUpsertRowsToIncludeUpdate = (
+    rows: Parameters<GiftStagingService['upsertGiftStagingBatch']>[0],
+    rowId: string,
+    expectedUpdates: Record<string, unknown>,
+  ) => {
+    const matchingRow = rows.find((row) => row.id === rowId);
+    expect(matchingRow).toBeDefined();
+    expect(matchingRow?.updates).toMatchObject(expectedUpdates);
+  };
+
+  const findUpdateStatusCall = (stagingId: string) =>
+    updateStatusByIdMock.mock.calls.find(([id]) => id === stagingId);
+
+  const getLatestUpsertCall = () => {
+    const latestCall =
+      upsertGiftStagingBatchMock.mock.calls[
+        upsertGiftStagingBatchMock.mock.calls.length - 1
+      ];
+    expect(latestCall).toBeDefined();
+    if (!latestCall) {
+      throw new Error('expected upsertGiftStagingBatch to be called');
+    }
+    return latestCall;
   };
 
   it('processes a batch run and records mixed outcomes', async () => {
@@ -156,10 +203,10 @@ describe('GiftBatchProcessingService', () => {
     expect(completed.progress.deferred).toBe(1);
     expect(completed.progress.errors).toBe(0);
 
-    expect(giftBatchService.updateGiftBatch).toHaveBeenCalledWith('batch-1', {
+    expect(updateGiftBatchMock).toHaveBeenCalledWith('batch-1', {
       status: 'processing',
     });
-    expect(giftBatchService.updateGiftBatch).toHaveBeenCalledWith('batch-1', {
+    expect(updateGiftBatchMock).toHaveBeenCalledWith('batch-1', {
       status: 'processed_with_issues',
       totalCount: 2,
       processedCount: 1,
@@ -212,10 +259,10 @@ describe('GiftBatchProcessingService', () => {
     const run = await service.startRun('batch-1', {});
     await waitForCompletion('batch-1', run.runId);
 
-    expect(giftBatchService.updateGiftBatch).toHaveBeenCalledWith('batch-1', {
+    expect(updateGiftBatchMock).toHaveBeenCalledWith('batch-1', {
       status: 'process_failed',
     });
-    expect(giftBatchService.updateGiftBatch).toHaveBeenCalledWith('batch-1', {
+    expect(updateGiftBatchMock).toHaveBeenCalledWith('batch-1', {
       status: 'processing',
     });
   });
@@ -304,29 +351,33 @@ describe('GiftBatchProcessingService', () => {
       'Invalid string value 123 for text field "amount.currencyCode"';
 
     twentyApiService.request.mockImplementation(
-      async (_method: string, path: string, body?: unknown) => {
+      (_method: string, path: string, body?: unknown) => {
         expect(path).toBe('/batch/gifts');
         const records = Array.isArray(body) ? body : [];
         if (records.length === 3) {
-          throw new HttpException(
-            JSON.stringify({ messages: [invalidRowMessage] }),
-            400,
+          return Promise.reject(
+            new HttpException(
+              JSON.stringify({ messages: [invalidRowMessage] }),
+              400,
+            ),
           );
         }
         if (records.length === 2) {
-          return {
+          return Promise.resolve({
             data: {
               createGifts: [{ id: 'gift-1' }, { id: 'gift-2' }],
             },
-          };
+          });
         }
         if (records.length === 1) {
-          throw new HttpException(
-            JSON.stringify({ messages: [invalidRowMessage] }),
-            400,
+          return Promise.reject(
+            new HttpException(
+              JSON.stringify({ messages: [invalidRowMessage] }),
+              400,
+            ),
           );
         }
-        throw new Error('unexpected batch size');
+        return Promise.reject(new Error('unexpected batch size'));
       },
     );
 
@@ -346,39 +397,40 @@ describe('GiftBatchProcessingService', () => {
     expect(completed.progress.errors).toBe(1);
     expect(completed.progress.deferred).toBe(0);
 
-    expect(twentyApiService.request).toHaveBeenCalledTimes(3);
-    expect(giftStagingService.upsertGiftStagingBatch).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          id: 'stg-1',
-          updates: expect.objectContaining({
-            processingStatus: 'processed',
-            giftId: 'gift-1',
-          }),
-        }),
-        expect.objectContaining({
-          id: 'stg-2',
-          updates: expect.objectContaining({
-            processingStatus: 'processed',
-            giftId: 'gift-2',
-          }),
-        }),
-      ],
-      expect.any(Set),
-      { trustIds: true },
-    );
-    expect(giftStagingService.markProcessedById).not.toHaveBeenCalled();
-    expect(giftStagingProcessingService.processGift).toHaveBeenCalledWith({
+    expect(twentyRequestMock).toHaveBeenCalledTimes(3);
+    expect(upsertGiftStagingBatchMock).toHaveBeenCalled();
+    {
+      const [upsertRows, allowedIds, upsertOptions] = getLatestUpsertCall();
+      expect(allowedIds).toBeInstanceOf(Set);
+      expect(upsertOptions).toEqual({ trustIds: true });
+      expectUpsertRowsToIncludeUpdate(upsertRows, 'stg-1', {
+        processingStatus: 'processed',
+        giftId: 'gift-1',
+      });
+      expectUpsertRowsToIncludeUpdate(upsertRows, 'stg-2', {
+        processingStatus: 'processed',
+        giftId: 'gift-2',
+      });
+    }
+    expect(markProcessedByIdMock).not.toHaveBeenCalled();
+    expect(processGiftMock).toHaveBeenCalledWith({
       stagingId: 'stg-3',
     });
-    expect(giftStagingService.updateStatusById).toHaveBeenCalledWith(
-      'stg-3',
-      expect.objectContaining({
+    expect(updateStatusByIdMock).toHaveBeenCalled();
+    {
+      const statusCall = findUpdateStatusCall('stg-3');
+      expect(statusCall).toBeDefined();
+      if (!statusCall) {
+        throw new Error('expected updateStatusById call for stg-3');
+      }
+      expect(statusCall[1]).toMatchObject({
         processingStatus: 'process_failed',
-        errorDetail: expect.stringContaining(invalidRowMessage),
-      }),
-    );
-    expect(giftBatchService.updateGiftBatch).toHaveBeenCalledWith(
+      });
+      expect(statusCall[1]?.errorDetail).toEqual(
+        expect.stringContaining(invalidRowMessage),
+      );
+    }
+    expect(updateGiftBatchMock).toHaveBeenCalledWith(
       'batch-1',
       expect.objectContaining({
         status: 'processed_with_issues',
@@ -459,23 +511,35 @@ describe('GiftBatchProcessingService', () => {
     expect(completed.progress.attempted).toBe(2);
     expect(completed.progress.errors).toBe(2);
     expect(completed.execution.splitOperations).toBe(0);
-    expect(twentyApiService.request).toHaveBeenCalledTimes(1);
-    expect(giftStagingProcessingService.processGift).not.toHaveBeenCalled();
-    expect(giftStagingService.updateStatusById).toHaveBeenCalledWith(
-      'stg-a',
-      expect.objectContaining({
+    expect(twentyRequestMock).toHaveBeenCalledTimes(1);
+    expect(processGiftMock).not.toHaveBeenCalled();
+    {
+      const statusCallA = findUpdateStatusCall('stg-a');
+      expect(statusCallA).toBeDefined();
+      if (!statusCallA) {
+        throw new Error('expected updateStatusById call for stg-a');
+      }
+      expect(statusCallA[1]).toMatchObject({
         processingStatus: 'process_failed',
-        errorDetail: expect.stringContaining('correlation_contract_failure'),
-      }),
-    );
-    expect(giftStagingService.updateStatusById).toHaveBeenCalledWith(
-      'stg-b',
-      expect.objectContaining({
+      });
+      expect(statusCallA[1]?.errorDetail).toEqual(
+        expect.stringContaining('correlation_contract_failure'),
+      );
+    }
+    {
+      const statusCallB = findUpdateStatusCall('stg-b');
+      expect(statusCallB).toBeDefined();
+      if (!statusCallB) {
+        throw new Error('expected updateStatusById call for stg-b');
+      }
+      expect(statusCallB[1]).toMatchObject({
         processingStatus: 'process_failed',
-        errorDetail: expect.stringContaining('correlation_contract_failure'),
-      }),
-    );
-    expect(giftBatchService.updateGiftBatch).toHaveBeenCalledWith('batch-4', {
+      });
+      expect(statusCallB[1]?.errorDetail).toEqual(
+        expect.stringContaining('correlation_contract_failure'),
+      );
+    }
+    expect(updateGiftBatchMock).toHaveBeenCalledWith('batch-4', {
       status: 'process_failed',
     });
   });
@@ -590,16 +654,16 @@ describe('GiftBatchProcessingService', () => {
       splitOperations: 0,
     });
 
-    expect(twentyApiService.request).toHaveBeenCalledWith(
+    expect(twentyRequestMock).toHaveBeenCalledWith(
       'POST',
       '/batch/gifts',
       expect.any(Array),
       expect.any(String),
     );
-    expect(giftStagingProcessingService.processGift).toHaveBeenCalledWith({
+    expect(processGiftMock).toHaveBeenCalledWith({
       stagingId: 'stg-recurring',
     });
-    expect(giftStagingProcessingService.processGift).toHaveBeenCalledWith({
+    expect(processGiftMock).toHaveBeenCalledWith({
       stagingId: 'stg-unresolved',
     });
   });
@@ -666,12 +730,18 @@ describe('GiftBatchProcessingService', () => {
     expect(completed.progress.processed).toBe(0);
     expect(completed.progress.errors).toBe(1);
     expect(completed.execution.batchPathProcessed).toBe(0);
-    expect(giftStagingService.updateStatusById).toHaveBeenCalledWith(
-      'stg-1',
-      expect.objectContaining({
+    {
+      const statusCall = findUpdateStatusCall('stg-1');
+      expect(statusCall).toBeDefined();
+      if (!statusCall) {
+        throw new Error('expected updateStatusById call for stg-1');
+      }
+      expect(statusCall[1]).toMatchObject({
         processingStatus: 'process_failed',
-        errorDetail: expect.stringContaining('writeback failed'),
-      }),
-    );
+      });
+      expect(statusCall[1]?.errorDetail).toEqual(
+        expect.stringContaining('writeback failed'),
+      );
+    }
   });
 });

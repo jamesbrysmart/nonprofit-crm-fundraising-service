@@ -14,25 +14,45 @@ describe('GiftBatchDonorMatchService', () => {
   let personIdentityService: jest.Mocked<PersonIdentityService>;
   let logger: jest.Mocked<StructuredLoggerService>;
   let configService: jest.Mocked<ConfigService>;
+  let patchGiftStagingByIdMock: jest.MockedFunction<
+    GiftStagingService['patchGiftStagingById']
+  >;
+  let patchGiftStagingBatchByIdsMock: jest.MockedFunction<
+    GiftStagingService['patchGiftStagingBatchByIds']
+  >;
+  let upsertGiftStagingBatchMock: jest.MockedFunction<
+    GiftStagingService['upsertGiftStagingBatch']
+  >;
+  let createPersonMock: jest.MockedFunction<
+    PersonIdentityService['createPerson']
+  >;
+  let createPeopleBatchMock: jest.MockedFunction<
+    PersonIdentityService['createPeopleBatch']
+  >;
 
   beforeEach(() => {
+    patchGiftStagingByIdMock = jest.fn();
+    patchGiftStagingBatchByIdsMock = jest.fn();
+    upsertGiftStagingBatchMock = jest.fn();
     giftBatchService = {
       getGiftBatch: jest.fn(),
     } as unknown as jest.Mocked<GiftBatchService>;
 
     giftStagingService = {
       listGiftStaging: jest.fn(),
-      patchGiftStagingById: jest.fn(),
-      patchGiftStagingBatchByIds: jest.fn(),
-      upsertGiftStagingBatch: jest.fn(),
+      patchGiftStagingById: patchGiftStagingByIdMock,
+      patchGiftStagingBatchByIds: patchGiftStagingBatchByIdsMock,
+      upsertGiftStagingBatch: upsertGiftStagingBatchMock,
       getGiftStagingById: jest.fn(),
     } as unknown as jest.Mocked<GiftStagingService>;
 
+    createPersonMock = jest.fn();
+    createPeopleBatchMock = jest.fn();
     personIdentityService = {
       lookupDuplicateCandidates: jest.fn(),
       lookupDuplicateCandidatesBatch: jest.fn(),
-      createPerson: jest.fn(),
-      createPeopleBatch: jest.fn(),
+      createPerson: createPersonMock,
+      createPeopleBatch: createPeopleBatchMock,
       findExistingPersonMatch: jest.fn(),
     } as unknown as jest.Mocked<PersonIdentityService>;
 
@@ -66,11 +86,11 @@ describe('GiftBatchDonorMatchService', () => {
       configService,
     );
 
-    giftStagingService.patchGiftStagingBatchByIds.mockResolvedValue({
+    patchGiftStagingBatchByIdsMock.mockResolvedValue({
       requestedCount: 0,
       updatedCount: 0,
     });
-    giftStagingService.upsertGiftStagingBatch.mockResolvedValue({
+    upsertGiftStagingBatchMock.mockResolvedValue({
       requestedCount: 0,
       upsertedCount: 0,
       upsertedIds: [],
@@ -113,6 +133,28 @@ describe('GiftBatchDonorMatchService', () => {
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
+  };
+
+  const expectUpsertRowsToIncludeUpdate = (
+    rows: Parameters<GiftStagingService['upsertGiftStagingBatch']>[0],
+    rowId: string,
+    expectedUpdates: Record<string, unknown>,
+  ) => {
+    const matchingRow = rows.find((row) => row.id === rowId);
+    expect(matchingRow).toBeDefined();
+    expect(matchingRow?.updates).toMatchObject(expectedUpdates);
+  };
+
+  const getLatestUpsertCall = () => {
+    const latestCall =
+      upsertGiftStagingBatchMock.mock.calls[
+        upsertGiftStagingBatchMock.mock.calls.length - 1
+      ];
+    expect(latestCall).toBeDefined();
+    if (!latestCall) {
+      throw new Error('expected upsertGiftStagingBatch to be called');
+    }
+    return latestCall;
   };
 
   it('runs donor-match and records explicit row outcomes', async () => {
@@ -213,19 +255,14 @@ describe('GiftBatchDonorMatchService', () => {
     expect(completed.progress.insufficientIdentity).toBe(1);
     expect(completed.progress.errors).toBe(0);
 
-    expect(giftStagingService.upsertGiftStagingBatch).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'stg-2',
-          updates: expect.objectContaining({
-            donorId: 'person-20',
-            dedupeStatus: 'matched_existing',
-          }),
-        }),
-      ]),
-      expect.any(Set),
-      { trustIds: true },
-    );
+    expect(upsertGiftStagingBatchMock).toHaveBeenCalled();
+    const [upsertRows, allowedIds, upsertOptions] = getLatestUpsertCall();
+    expect(allowedIds).toBeInstanceOf(Set);
+    expect(upsertOptions).toEqual({ trustIds: true });
+    expectUpsertRowsToIncludeUpdate(upsertRows, 'stg-2', {
+      donorId: 'person-20',
+      dedupeStatus: 'matched_existing',
+    });
   });
 
   it('records explicit error outcomes when duplicate lookup fails', async () => {
@@ -315,14 +352,14 @@ describe('GiftBatchDonorMatchService', () => {
 
     expect(completed.status).toBe('completed');
     expect(completed.progress.noMatch).toBe(2);
-    expect(giftStagingService.patchGiftStagingBatchByIds).toHaveBeenCalledWith(
+    expect(patchGiftStagingBatchByIdsMock).toHaveBeenCalledWith(
       ['stg-a', 'stg-b'],
       expect.objectContaining({
         dedupeStatus: 'pending',
         errorDetail: null,
       }),
     );
-    expect(giftStagingService.patchGiftStagingById).not.toHaveBeenCalled();
+    expect(patchGiftStagingByIdMock).not.toHaveBeenCalled();
   });
 
   it('skips staging writes when donor-match outcome does not change row state', async () => {
@@ -364,8 +401,8 @@ describe('GiftBatchDonorMatchService', () => {
 
     expect(completed.status).toBe('completed');
     expect(completed.progress.noMatch).toBe(1);
-    expect(giftStagingService.patchGiftStagingBatchByIds).not.toHaveBeenCalled();
-    expect(giftStagingService.patchGiftStagingById).not.toHaveBeenCalled();
+    expect(patchGiftStagingBatchByIdsMock).not.toHaveBeenCalled();
+    expect(patchGiftStagingByIdMock).not.toHaveBeenCalled();
   });
 
   it('groups identical create-donors row updates into a batch patch call', async () => {
@@ -400,21 +437,24 @@ describe('GiftBatchDonorMatchService', () => {
     const initial = await service.startCreateDonorsRun('batch-1', {
       stagingIds: ['stg-x', 'stg-y'],
     });
-    const completed = await waitForCreateDonorsCompletion('batch-1', initial.runId);
+    const completed = await waitForCreateDonorsCompletion(
+      'batch-1',
+      initial.runId,
+    );
 
     expect(completed.status).toBe('completed');
     expect(completed.progress.attempted).toBe(2);
     expect(completed.progress.created).toBe(0);
     expect(completed.progress.skipped).toBe(2);
     expect(completed.progress.errors).toBe(0);
-    expect(giftStagingService.patchGiftStagingBatchByIds).toHaveBeenCalledWith(
+    expect(patchGiftStagingBatchByIdsMock).toHaveBeenCalledWith(
       ['stg-x', 'stg-y'],
       expect.objectContaining({
         dedupeStatus: 'pending',
       }),
     );
-    expect(personIdentityService.createPeopleBatch).not.toHaveBeenCalled();
-    expect(personIdentityService.createPerson).not.toHaveBeenCalled();
+    expect(createPeopleBatchMock).not.toHaveBeenCalled();
+    expect(createPersonMock).not.toHaveBeenCalled();
   });
 
   it('rejects when a donor-match run is already active', async () => {
@@ -486,33 +526,35 @@ describe('GiftBatchDonorMatchService', () => {
     giftStagingService.getGiftStagingById.mockResolvedValue(undefined);
 
     personIdentityService.createPerson.mockResolvedValue('person-created-1');
-    personIdentityService.createPeopleBatch.mockResolvedValue(['person-created-1']);
+    personIdentityService.createPeopleBatch.mockResolvedValue([
+      'person-created-1',
+    ]);
     giftStagingService.patchGiftStagingById.mockResolvedValue(undefined);
 
     const initial = await service.startCreateDonorsRun('batch-1', {
       stagingIds: ['stg-create', 'stg-missing-name', 'stg-existing', 'stg-404'],
     });
-    const result = await waitForCreateDonorsCompletion('batch-1', initial.runId);
+    const result = await waitForCreateDonorsCompletion(
+      'batch-1',
+      initial.runId,
+    );
 
     expect(result.progress.attempted).toBe(4);
     expect(result.progress.created).toBe(1);
     expect(result.progress.skipped).toBe(2);
     expect(result.progress.errors).toBe(1);
 
-    expect(giftStagingService.upsertGiftStagingBatch).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'stg-create',
-          updates: expect.objectContaining({
-            donorId: 'person-created-1',
-            dedupeStatus: 'matched_existing',
-          }),
-        }),
-      ]),
-      expect.any(Set),
-      { trustIds: true },
-    );
-    expect(personIdentityService.createPeopleBatch).not.toHaveBeenCalled();
+    expect(upsertGiftStagingBatchMock).toHaveBeenCalled();
+    {
+      const [upsertRows, allowedIds, upsertOptions] = getLatestUpsertCall();
+      expect(allowedIds).toBeInstanceOf(Set);
+      expect(upsertOptions).toEqual({ trustIds: true });
+      expectUpsertRowsToIncludeUpdate(upsertRows, 'stg-create', {
+        donorId: 'person-created-1',
+        dedupeStatus: 'matched_existing',
+      });
+    }
+    expect(createPeopleBatchMock).not.toHaveBeenCalled();
   });
 
   it('creates donors via /batch/people when multiple rows are creatable', async () => {
@@ -557,33 +599,30 @@ describe('GiftBatchDonorMatchService', () => {
     const initial = await service.startCreateDonorsRun('batch-1', {
       stagingIds: ['stg-1', 'stg-2'],
     });
-    const result = await waitForCreateDonorsCompletion('batch-1', initial.runId);
+    const result = await waitForCreateDonorsCompletion(
+      'batch-1',
+      initial.runId,
+    );
 
     expect(result.progress.created).toBe(2);
     expect(result.progress.errors).toBe(0);
-    expect(personIdentityService.createPeopleBatch).toHaveBeenCalledTimes(1);
-    expect(personIdentityService.createPerson).not.toHaveBeenCalled();
-    expect(giftStagingService.upsertGiftStagingBatch).toHaveBeenCalledWith(
-      [
-        expect.objectContaining({
-          id: 'stg-1',
-          updates: expect.objectContaining({
-            donorId: 'person-batch-1',
-            dedupeStatus: 'matched_existing',
-          }),
-        }),
-        expect.objectContaining({
-          id: 'stg-2',
-          updates: expect.objectContaining({
-            donorId: 'person-batch-2',
-            dedupeStatus: 'matched_existing',
-          }),
-        }),
-      ],
-      expect.any(Set),
-      { trustIds: true },
-    );
-    expect(giftStagingService.patchGiftStagingById).not.toHaveBeenCalled();
+    expect(createPeopleBatchMock).toHaveBeenCalledTimes(1);
+    expect(createPersonMock).not.toHaveBeenCalled();
+    expect(upsertGiftStagingBatchMock).toHaveBeenCalled();
+    {
+      const [upsertRows, allowedIds, upsertOptions] = getLatestUpsertCall();
+      expect(allowedIds).toBeInstanceOf(Set);
+      expect(upsertOptions).toEqual({ trustIds: true });
+      expectUpsertRowsToIncludeUpdate(upsertRows, 'stg-1', {
+        donorId: 'person-batch-1',
+        dedupeStatus: 'matched_existing',
+      });
+      expectUpsertRowsToIncludeUpdate(upsertRows, 'stg-2', {
+        donorId: 'person-batch-2',
+        dedupeStatus: 'matched_existing',
+      });
+    }
+    expect(patchGiftStagingByIdMock).not.toHaveBeenCalled();
   });
 
   it('falls back to single-row creates when /batch/people fails', async () => {
@@ -630,12 +669,15 @@ describe('GiftBatchDonorMatchService', () => {
     const initial = await service.startCreateDonorsRun('batch-1', {
       stagingIds: ['stg-1', 'stg-2'],
     });
-    const result = await waitForCreateDonorsCompletion('batch-1', initial.runId);
+    const result = await waitForCreateDonorsCompletion(
+      'batch-1',
+      initial.runId,
+    );
 
     expect(result.progress.created).toBe(1);
     expect(result.progress.errors).toBe(1);
-    expect(personIdentityService.createPeopleBatch).toHaveBeenCalledTimes(1);
-    expect(personIdentityService.createPerson).toHaveBeenCalledTimes(2);
+    expect(createPeopleBatchMock).toHaveBeenCalledTimes(1);
+    expect(createPersonMock).toHaveBeenCalledTimes(2);
   });
 
   it('fails create-donors run without split/retry on correlation contract failure', async () => {
@@ -682,11 +724,14 @@ describe('GiftBatchDonorMatchService', () => {
     const initial = await service.startCreateDonorsRun('batch-1', {
       stagingIds: ['stg-1', 'stg-2'],
     });
-    const result = await waitForCreateDonorsCompletion('batch-1', initial.runId);
+    const result = await waitForCreateDonorsCompletion(
+      'batch-1',
+      initial.runId,
+    );
 
     expect(result.status).toBe('failed');
-    expect(personIdentityService.createPeopleBatch).toHaveBeenCalledTimes(1);
-    expect(personIdentityService.createPerson).not.toHaveBeenCalled();
+    expect(createPeopleBatchMock).toHaveBeenCalledTimes(1);
+    expect(createPersonMock).not.toHaveBeenCalled();
   });
 
   it('starts and completes an async create-donors run', async () => {
@@ -735,7 +780,10 @@ describe('GiftBatchDonorMatchService', () => {
     expect(initial.status).toBe('queued');
     expect(initial.progress.submitted).toBe(3);
 
-    const completed = await waitForCreateDonorsCompletion('batch-1', initial.runId);
+    const completed = await waitForCreateDonorsCompletion(
+      'batch-1',
+      initial.runId,
+    );
     expect(completed.status).toBe('completed_with_errors');
     expect(completed.progress.submitted).toBe(3);
     expect(completed.progress.attempted).toBe(3);

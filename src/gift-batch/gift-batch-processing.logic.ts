@@ -41,7 +41,9 @@ export function isRowBatchProcessable(
 export function requiresRowFallbackForParity(
   row: Pick<GiftStagingListItem, 'recurringAgreementId'>,
 ): boolean {
-  const recurringAgreementId = normalizeOptionalString(row.recurringAgreementId);
+  const recurringAgreementId = normalizeOptionalString(
+    row.recurringAgreementId,
+  );
   // Recurring-linked rows stay on row path until batch path has explicit parity.
   return Boolean(recurringAgreementId);
 }
@@ -107,8 +109,7 @@ function extractIdentityResolutionStatus(
   if (!diagnostics || typeof diagnostics !== 'object') {
     return undefined;
   }
-  const identityResolution = (diagnostics as Record<string, unknown>)
-    .identityResolution;
+  const identityResolution = diagnostics.identityResolution;
   if (!identityResolution || typeof identityResolution !== 'object') {
     return undefined;
   }

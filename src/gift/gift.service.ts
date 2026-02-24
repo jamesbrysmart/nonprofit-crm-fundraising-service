@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { URLSearchParams } from 'url';
 import { stringifyQueryValue } from '../common/query-string.utils';
 import { TwentyApiService } from '../twenty/twenty-api.service';
@@ -101,7 +98,9 @@ export class GiftService {
       }
     } catch (error) {
       this.loggerInstance.warn(
-        `Failed to stage gift payload: ${error instanceof Error ? error.message : error}`,
+        `Failed to stage gift payload: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
       );
     }
 
@@ -208,8 +207,7 @@ export class GiftService {
         ? Math.round(payload.amount.amountMicros)
         : undefined;
 
-    const currencyCode =
-      payload.amount?.currencyCode ?? 'GBP';
+    const currencyCode = payload.amount?.currencyCode ?? 'GBP';
 
     const prepared: NormalizedGiftCreatePayload = {
       ...payload,
@@ -668,9 +666,7 @@ export class GiftService {
     return false;
   }
 
-  private resolveTrustLevel(
-    intakeSource?: string,
-  ): 'high' | 'medium' | 'low' {
+  private resolveTrustLevel(intakeSource?: string): 'high' | 'medium' | 'low' {
     const normalized =
       typeof intakeSource === 'string' && intakeSource.trim().length > 0
         ? intakeSource.trim().toLowerCase()
@@ -716,7 +712,7 @@ export class GiftService {
     } catch (error) {
       this.loggerInstance.warn(
         `Failed to update dedupe status for stagingId=${stagingId}: ${
-          error instanceof Error ? error.message : error
+          error instanceof Error ? error.message : String(error)
         }`,
         this.logContext,
       );

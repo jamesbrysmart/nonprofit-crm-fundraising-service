@@ -202,9 +202,7 @@ export class GiftStagingService {
     return this.enabled;
   }
 
-  resolveAutoProcessIntent(
-    payload: NormalizedGiftCreatePayload,
-  ): boolean {
+  resolveAutoProcessIntent(payload: NormalizedGiftCreatePayload): boolean {
     if (typeof payload.autoProcess === 'boolean') {
       return payload.autoProcess;
     }
@@ -506,7 +504,9 @@ export class GiftStagingService {
     }
 
     if (records.length > 60) {
-      throw new BadRequestException('records must include at most 60 rows per batch upsert');
+      throw new BadRequestException(
+        'records must include at most 60 rows per batch upsert',
+      );
     }
 
     const normalizedRecords = records.map((record) =>
@@ -525,9 +525,7 @@ export class GiftStagingService {
     }
 
     if (options.trustIds && !allowedIds) {
-      throw new BadRequestException(
-        'trustIds mode requires an allowed id set',
-      );
+      throw new BadRequestException('trustIds mode requires an allowed id set');
     }
 
     const requestedIds = normalizedRecords.map((record) => record.id);
@@ -787,7 +785,9 @@ export class GiftStagingService {
     return `${field}[${direction}]`;
   }
 
-  private buildTwentyFilterQuery(query: GiftStagingListQuery): string | undefined {
+  private buildTwentyFilterQuery(
+    query: GiftStagingListQuery,
+  ): string | undefined {
     const filters: string[] = [];
 
     const statusFilter = this.buildInFilter('processingStatus', query.statuses);
@@ -811,7 +811,10 @@ export class GiftStagingService {
       filters.push(recurringAgreementFilter);
     }
 
-    const giftBatchFilter = this.buildEqFilter('giftBatchId', query.giftBatchId);
+    const giftBatchFilter = this.buildEqFilter(
+      'giftBatchId',
+      query.giftBatchId,
+    );
     if (giftBatchFilter) {
       filters.push(giftBatchFilter);
     }
@@ -920,7 +923,9 @@ export class GiftStagingService {
         : {};
 
     if (Object.keys(updates).length === 0) {
-      throw new BadRequestException(`record "${id}" update payload cannot be empty`);
+      throw new BadRequestException(
+        `record "${id}" update payload cannot be empty`,
+      );
     }
 
     return {
@@ -936,13 +941,17 @@ export class GiftStagingService {
     for (const record of records) {
       const id = record.id;
       if (seen.has(id)) {
-        throw new BadRequestException(`duplicate id "${id}" in batch upsert payload`);
+        throw new BadRequestException(
+          `duplicate id "${id}" in batch upsert payload`,
+        );
       }
       seen.add(id);
     }
   }
 
-  private async ensureExistingGiftStagingIds(stagingIds: string[]): Promise<void> {
+  private async ensureExistingGiftStagingIds(
+    stagingIds: string[],
+  ): Promise<void> {
     const normalizedIds = this.normalizeBatchPatchIds(stagingIds);
     if (normalizedIds.length === 0) {
       throw new BadRequestException('stagingIds must include at least one id');
@@ -956,7 +965,9 @@ export class GiftStagingService {
       filter,
     });
     const listResponse = await this.giftStagingApiClient.list(path);
-    const existingIds = new Set(listResponse.records.map((record) => record.id));
+    const existingIds = new Set(
+      listResponse.records.map((record) => record.id),
+    );
     const missingIds = normalizedIds.filter((id) => !existingIds.has(id));
     if (missingIds.length > 0) {
       throw new BadRequestException(
@@ -975,7 +986,8 @@ export class GiftStagingService {
       return [];
     }
 
-    const createGiftStagings = (data as Record<string, unknown>).createGiftStagings;
+    const createGiftStagings = (data as Record<string, unknown>)
+      .createGiftStagings;
     if (!Array.isArray(createGiftStagings)) {
       return [];
     }
@@ -1007,7 +1019,9 @@ export class GiftStagingService {
     const requestedSet = new Set(requestedIds);
     const responseSet = new Set(responseIds);
     if (requestedSet.size !== responseSet.size) {
-      throw new BadRequestException('batch upsert response ids contain duplicates');
+      throw new BadRequestException(
+        'batch upsert response ids contain duplicates',
+      );
     }
     for (const id of requestedSet) {
       if (!responseSet.has(id)) {

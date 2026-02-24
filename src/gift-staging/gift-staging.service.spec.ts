@@ -108,7 +108,7 @@ describe('GiftStagingService', () => {
 
     const result = await service.listGiftStaging({ limit: 10 });
 
-    const path = requestMock.mock.calls[0]?.[1] as string;
+    const path = requestMock.mock.calls[0]?.[1];
     const url = new URL(path, 'http://localhost');
 
     expect(result.meta).toEqual({
@@ -188,7 +188,7 @@ describe('GiftStagingService', () => {
       giftBatchId: 'batch-1',
     });
 
-    const path = requestMock.mock.calls[0]?.[1] as string;
+    const path = requestMock.mock.calls[0]?.[1];
     const url = new URL(path, 'http://localhost');
 
     expect(result.data).toHaveLength(2);
@@ -249,7 +249,9 @@ describe('GiftStagingService', () => {
 
     await expect(
       service.patchGiftStagingBatchByIds(ids, { notes: 'x' }),
-    ).rejects.toThrow('stagingIds must include at most 60 ids per batch update');
+    ).rejects.toThrow(
+      'stagingIds must include at most 60 ids per batch update',
+    );
     expect(requestMock).not.toHaveBeenCalled();
   });
 

@@ -78,15 +78,11 @@ export function buildDiagnosticsPayloadForDonorMatch(
   const diagnostics: Record<string, unknown> =
     existing && isPlainObjectForDonorMatch(existing) ? { ...existing } : {};
 
-  const existingIdentityResolution = extractExistingIdentityResolutionFromDiagnostics(
-    diagnostics,
-  );
+  const existingIdentityResolution =
+    extractExistingIdentityResolutionFromDiagnostics(diagnostics);
   if (
     existingIdentityResolution &&
-    isSameIdentityResolutionOutcome(
-      existingIdentityResolution,
-      outcome,
-    )
+    isSameIdentityResolutionOutcome(existingIdentityResolution, outcome)
   ) {
     diagnostics.identityResolution = existingIdentityResolution;
     return diagnostics;
@@ -132,13 +128,13 @@ export function extractExistingIdentityResolutionFromDiagnostics(
       raw.matchedDonorId as string | undefined,
     ),
     candidateDonorIds: normalizeCandidateIdsForDonorMatch(
-      raw.candidateDonorIds as unknown,
+      raw.candidateDonorIds,
     ),
     processedAt:
       normalizeOptionalStringForDonorMatch(
         raw.processedAt as string | undefined,
       ) ?? '',
-  }) as IdentityResolutionDiagnosticsLike;
+  });
 
   return normalized;
 }
@@ -231,7 +227,10 @@ export function resolveDedupeStatusForDonorMatch(
 }
 
 export function extractContactForDonorMatch(
-  row: Pick<CreateDonorRowLike, 'donorFirstName' | 'donorLastName' | 'donorEmail'>,
+  row: Pick<
+    CreateDonorRowLike,
+    'donorFirstName' | 'donorLastName' | 'donorEmail'
+  >,
 ): PersonIdentityInput {
   return {
     firstName: normalizeOptionalStringForDonorMatch(row.donorFirstName),
@@ -252,8 +251,7 @@ export function buildIdentityKeyForDonorMatch(
   return [
     normalizeOptionalStringForDonorMatch(contact.firstName)?.toLowerCase() ??
       '',
-    normalizeOptionalStringForDonorMatch(contact.lastName)?.toLowerCase() ??
-      '',
+    normalizeOptionalStringForDonorMatch(contact.lastName)?.toLowerCase() ?? '',
     normalizeOptionalStringForDonorMatch(contact.email)?.toLowerCase() ?? '',
   ].join('|');
 }

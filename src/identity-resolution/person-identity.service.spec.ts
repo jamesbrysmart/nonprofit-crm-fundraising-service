@@ -6,17 +6,19 @@ import { PersonIdentityService } from './person-identity.service';
 describe('PersonIdentityService', () => {
   let service: PersonIdentityService;
   let twentyApiService: jest.Mocked<TwentyApiService>;
+  let twentyRequestMock: jest.Mock;
 
   beforeEach(() => {
+    twentyRequestMock = jest.fn();
     twentyApiService = {
-      request: jest.fn(),
+      request: twentyRequestMock,
     } as unknown as jest.Mocked<TwentyApiService>;
 
     service = new PersonIdentityService(twentyApiService);
   });
 
   it('returns exact email match from duplicate candidates', async () => {
-    twentyApiService.request.mockResolvedValue({
+    twentyRequestMock.mockResolvedValue({
       data: [
         {
           personDuplicates: [
@@ -83,11 +85,11 @@ describe('PersonIdentityService', () => {
     });
 
     expect(match).toBeUndefined();
-    expect(twentyApiService.request).not.toHaveBeenCalled();
+    expect(twentyRequestMock).not.toHaveBeenCalled();
   });
 
   it('creates person and returns id from direct create response', async () => {
-    twentyApiService.request.mockResolvedValue({
+    twentyRequestMock.mockResolvedValue({
       data: {
         createPerson: {
           id: 'person-created-1',
@@ -102,7 +104,7 @@ describe('PersonIdentityService', () => {
     });
 
     expect(id).toBe('person-created-1');
-    expect(twentyApiService.request).toHaveBeenCalledWith(
+    expect(twentyRequestMock).toHaveBeenCalledWith(
       'POST',
       '/people',
       expect.objectContaining({
@@ -113,7 +115,7 @@ describe('PersonIdentityService', () => {
   });
 
   it('throws when create person response has no id', async () => {
-    twentyApiService.request.mockResolvedValue({
+    twentyRequestMock.mockResolvedValue({
       data: {
         createPerson: {},
       },
@@ -147,7 +149,7 @@ describe('PersonIdentityService', () => {
     ]);
 
     expect(ids).toEqual(['person-1', 'person-2']);
-    expect(twentyApiService.request).toHaveBeenCalledWith(
+    expect(twentyRequestMock).toHaveBeenCalledWith(
       'POST',
       '/batch/people',
       expect.any(Array),
@@ -222,7 +224,9 @@ describe('PersonIdentityService', () => {
   });
 
   it('returns per-row lookup errors when batch duplicate lookup fails', async () => {
-    twentyApiService.request.mockRejectedValue(new Error('duplicate lookup failed'));
+    twentyApiService.request.mockRejectedValue(
+      new Error('duplicate lookup failed'),
+    );
 
     const results = await service.lookupDuplicateCandidatesBatch([
       {

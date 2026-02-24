@@ -88,7 +88,9 @@ describe('GiftStagingProcessingService (manual processing)', () => {
       updateAgreement: updateRecurringAgreementMock,
     } as unknown as jest.Mocked<RecurringAgreementService>;
 
-    resolveDonorFromStagingPayloadMock = jest.fn(async (payload) => payload);
+    resolveDonorFromStagingPayloadMock = jest.fn((payload) =>
+      Promise.resolve(payload),
+    );
     giftService = {
       resolveDonorFromStagingPayload: resolveDonorFromStagingPayloadMock,
     } as unknown as jest.Mocked<GiftService>;

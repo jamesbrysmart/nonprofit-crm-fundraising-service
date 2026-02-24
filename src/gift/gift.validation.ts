@@ -269,10 +269,7 @@ const normalizeContact = (
     }
   }
 
-  if (
-    context === 'create' &&
-    (!normalizedFirstName || !normalizedLastName)
-  ) {
+  if (context === 'create' && (!normalizedFirstName || !normalizedLastName)) {
     throw new BadRequestException(
       'contact.firstName and contact.lastName are required when creating a gift contact',
     );

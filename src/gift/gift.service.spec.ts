@@ -8,6 +8,34 @@ import { NormalizedGiftCreatePayload } from './gift.types';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
 import { PersonIdentityService } from '../identity-resolution/person-identity.service';
 
+type GiftCreateResponseWithDiagnostics = {
+  data?: {
+    giftStaging?: {
+      id?: string;
+      autoProcess?: boolean;
+      processingStatus?: string;
+    };
+  };
+  meta: {
+    stagedOnly?: boolean;
+    processingDiagnostics: {
+      processingEligibility: string;
+      processingBlockers: unknown[];
+      processingWarnings: unknown[];
+      identityConfidence: string;
+    };
+  };
+};
+
+function expectProcessingDiagnosticsShape(
+  diagnostics: GiftCreateResponseWithDiagnostics['meta']['processingDiagnostics'],
+): void {
+  expect(typeof diagnostics.processingEligibility).toBe('string');
+  expect(Array.isArray(diagnostics.processingBlockers)).toBe(true);
+  expect(Array.isArray(diagnostics.processingWarnings)).toBe(true);
+  expect(typeof diagnostics.identityConfidence).toBe('string');
+}
+
 describe('GiftService - staging auto process', () => {
   let giftService: GiftService;
   let twentyApiService: jest.Mocked<TwentyApiService>;
@@ -112,10 +140,9 @@ describe('GiftService - staging auto process', () => {
       payload: preparedPayload,
     });
 
-    const response = (await giftService.createGift({})) as Record<
-      string,
-      any
-    >;
+    const response = (await giftService.createGift(
+      {},
+    )) as GiftCreateResponseWithDiagnostics;
 
     expect(response).toMatchObject({
       data: {
@@ -130,12 +157,7 @@ describe('GiftService - staging auto process', () => {
       },
     });
     expect(response.meta).toHaveProperty('processingDiagnostics');
-    expect(response.meta.processingDiagnostics).toMatchObject({
-      processingEligibility: expect.any(String),
-      processingBlockers: expect.any(Array),
-      processingWarnings: expect.any(Array),
-      identityConfidence: expect.any(String),
-    });
+    expectProcessingDiagnosticsShape(response.meta.processingDiagnostics);
 
     expect(twentyRequestMock).not.toHaveBeenCalled();
     expect(markProcessedMock).not.toHaveBeenCalled();
@@ -179,10 +201,9 @@ describe('GiftService - staging auto process', () => {
       data: { createGift: { id: 'gift-789' } },
     });
 
-    const response = (await giftService.createGift({})) as Record<
-      string,
-      any
-    >;
+    const response = (await giftService.createGift(
+      {},
+    )) as GiftCreateResponseWithDiagnostics;
 
     expect(response).toEqual({ data: { createGift: { id: 'gift-789' } } });
     expect(twentyRequestMock).toHaveBeenCalledWith(
@@ -241,10 +262,9 @@ describe('GiftService - staging auto process', () => {
       payload: preparedPayload,
     });
 
-    const response = (await giftService.createGift({})) as Record<
-      string,
-      any
-    >;
+    const response = (await giftService.createGift(
+      {},
+    )) as GiftCreateResponseWithDiagnostics;
 
     expect(response).toMatchObject({
       data: {
@@ -259,12 +279,7 @@ describe('GiftService - staging auto process', () => {
       },
     });
     expect(response.meta).toHaveProperty('processingDiagnostics');
-    expect(response.meta.processingDiagnostics).toMatchObject({
-      processingEligibility: expect.any(String),
-      processingBlockers: expect.any(Array),
-      processingWarnings: expect.any(Array),
-      identityConfidence: expect.any(String),
-    });
+    expectProcessingDiagnosticsShape(response.meta.processingDiagnostics);
 
     expect(updateStatusMock).toHaveBeenCalledWith('stg-900', {
       dedupeStatus: 'matched_existing',
@@ -303,10 +318,9 @@ describe('GiftService - staging auto process', () => {
       payload: preparedPayload,
     });
 
-    const response = (await giftService.createGift({})) as Record<
-      string,
-      any
-    >;
+    const response = (await giftService.createGift(
+      {},
+    )) as GiftCreateResponseWithDiagnostics;
 
     expect(response).toMatchObject({
       data: {
@@ -321,12 +335,7 @@ describe('GiftService - staging auto process', () => {
       },
     });
     expect(response.meta).toHaveProperty('processingDiagnostics');
-    expect(response.meta.processingDiagnostics).toMatchObject({
-      processingEligibility: expect.any(String),
-      processingBlockers: expect.any(Array),
-      processingWarnings: expect.any(Array),
-      identityConfidence: expect.any(String),
-    });
+    expectProcessingDiagnosticsShape(response.meta.processingDiagnostics);
     expect(twentyRequestMock).not.toHaveBeenCalled();
   });
 
@@ -369,10 +378,9 @@ describe('GiftService - staging auto process', () => {
       payload: preparedPayload,
     });
 
-    const response = (await giftService.createGift({})) as Record<
-      string,
-      any
-    >;
+    const response = (await giftService.createGift(
+      {},
+    )) as GiftCreateResponseWithDiagnostics;
 
     expect(response).toMatchObject({
       data: {
@@ -387,12 +395,7 @@ describe('GiftService - staging auto process', () => {
       },
     });
     expect(response.meta).toHaveProperty('processingDiagnostics');
-    expect(response.meta.processingDiagnostics).toMatchObject({
-      processingEligibility: expect.any(String),
-      processingBlockers: expect.any(Array),
-      processingWarnings: expect.any(Array),
-      identityConfidence: expect.any(String),
-    });
+    expectProcessingDiagnosticsShape(response.meta.processingDiagnostics);
     expect(twentyRequestMock).not.toHaveBeenCalled();
   });
 
@@ -430,10 +433,9 @@ describe('GiftService - staging auto process', () => {
       payload: preparedPayload,
     });
 
-    const response = (await giftService.createGift({})) as Record<
-      string,
-      any
-    >;
+    const response = (await giftService.createGift(
+      {},
+    )) as GiftCreateResponseWithDiagnostics;
 
     expect(response).toMatchObject({
       data: {
@@ -448,12 +450,7 @@ describe('GiftService - staging auto process', () => {
       },
     });
     expect(response.meta).toHaveProperty('processingDiagnostics');
-    expect(response.meta.processingDiagnostics).toMatchObject({
-      processingEligibility: expect.any(String),
-      processingBlockers: expect.any(Array),
-      processingWarnings: expect.any(Array),
-      identityConfidence: expect.any(String),
-    });
+    expectProcessingDiagnosticsShape(response.meta.processingDiagnostics);
     expect(twentyRequestMock).not.toHaveBeenCalled();
   });
 

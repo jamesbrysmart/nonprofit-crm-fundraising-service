@@ -138,9 +138,7 @@ export const mergePayloadForUpdate = (
     merged.feeAmount = {
       amountMicros: updates.feeAmountMicros,
       currencyCode:
-        merged.feeAmount?.currencyCode ??
-        merged.amount.currencyCode ??
-        'GBP',
+        merged.feeAmount?.currencyCode ?? merged.amount.currencyCode ?? 'GBP',
     };
   }
 

@@ -78,9 +78,13 @@ export class PersonIdentityService {
     return personId;
   }
 
-  async createPeopleBatch(contactInputs: PersonIdentityInput[]): Promise<string[]> {
+  async createPeopleBatch(
+    contactInputs: PersonIdentityInput[],
+  ): Promise<string[]> {
     if (!Array.isArray(contactInputs) || contactInputs.length === 0) {
-      throw new BadRequestException('contactInputs must include at least one record');
+      throw new BadRequestException(
+        'contactInputs must include at least one record',
+      );
     }
 
     const payload: Record<string, unknown>[] = contactInputs.map((input) =>
@@ -243,7 +247,7 @@ export class PersonIdentityService {
         response && typeof response === 'object'
           ? (response as Record<string, unknown>).data
           : undefined;
-      const entries = Array.isArray(data) ? data : [];
+      const entries: unknown[] = Array.isArray(data) ? data : [];
 
       return prepared.map((item, index) => {
         if (!item.requestRecord) {
@@ -310,7 +314,10 @@ export class PersonIdentityService {
         }
 
         const duplicateId = (duplicate as Record<string, unknown>).id;
-        if (typeof duplicateId !== 'string' || duplicateId.trim().length === 0) {
+        if (
+          typeof duplicateId !== 'string' ||
+          duplicateId.trim().length === 0
+        ) {
           continue;
         }
 
@@ -367,7 +374,9 @@ export class PersonIdentityService {
     return this.extractDuplicateCandidates(wrapped, email);
   }
 
-  private normalizeContact(contactInput: PersonIdentityInput): PersonIdentityInput {
+  private normalizeContact(
+    contactInput: PersonIdentityInput,
+  ): PersonIdentityInput {
     return {
       firstName: this.normalizeOptionalString(contactInput.firstName),
       lastName: this.normalizeOptionalString(contactInput.lastName),
@@ -375,7 +384,9 @@ export class PersonIdentityService {
     };
   }
 
-  private buildPersonPayload(contactInput: PersonIdentityInput): Record<string, unknown> {
+  private buildPersonPayload(
+    contactInput: PersonIdentityInput,
+  ): Record<string, unknown> {
     const contact = this.normalizeContact(contactInput);
     if (!contact.firstName || !contact.lastName) {
       throw new BadRequestException(

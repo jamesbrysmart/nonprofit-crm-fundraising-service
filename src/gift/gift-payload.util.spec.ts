@@ -26,6 +26,9 @@ describe('buildTwentyGiftPayload', () => {
       expectedAt: '2025-02-02',
     });
     expect(result).toHaveProperty('amount');
-    expect(result.amount).toEqual({ amountMicros: 25_000_000, currencyCode: 'GBP' });
+    expect(result.amount).toEqual({
+      amountMicros: 25_000_000,
+      currencyCode: 'GBP',
+    });
   });
 });

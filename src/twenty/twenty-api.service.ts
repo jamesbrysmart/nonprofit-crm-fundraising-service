@@ -221,7 +221,10 @@ export class TwentyApiService {
   }
 
   private computeRetryDelay(response: Response, attempt: number): number {
-    const computedDelayMs = this.computeBaseRetryDelay(response.status, attempt);
+    const computedDelayMs = this.computeBaseRetryDelay(
+      response.status,
+      attempt,
+    );
     const retryAfter = response.headers.get('retry-after');
     let retryAfterMs: number | undefined;
 

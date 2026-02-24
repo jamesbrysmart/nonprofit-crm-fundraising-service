@@ -361,11 +361,11 @@ export class GiftStagingProcessingService {
         });
       } catch (error) {
         this.structuredLogger.warn(
-        'Failed to update recurring agreement after staging processing',
-        {
-          event: 'gift_staging_recurring_update_failed',
-          stagingId,
-          giftId,
+          'Failed to update recurring agreement after staging processing',
+          {
+            event: 'gift_staging_recurring_update_failed',
+            stagingId,
+            giftId,
             recurringAgreementId: agreementId,
             errorMessage:
               error instanceof Error ? error.message : String(error),

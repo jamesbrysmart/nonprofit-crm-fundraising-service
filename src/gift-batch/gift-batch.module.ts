@@ -15,6 +15,10 @@ import { GiftBatchDonorMatchService } from './gift-batch-donor-match.service';
     GiftBatchProcessingService,
     GiftBatchDonorMatchService,
   ],
-  exports: [GiftBatchService, GiftBatchProcessingService, GiftBatchDonorMatchService],
+  exports: [
+    GiftBatchService,
+    GiftBatchProcessingService,
+    GiftBatchDonorMatchService,
+  ],
 })
 export class GiftBatchModule {}

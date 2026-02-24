@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { GiftBatchService } from './gift-batch.service';
 import {
   GiftBatchProcessingService,
@@ -91,7 +99,10 @@ export class GiftBatchController {
   }
 
   @Patch(':id')
-  update(@Param('id') batchId: string, @Body() payload: unknown): Promise<unknown> {
+  update(
+    @Param('id') batchId: string,
+    @Body() payload: unknown,
+  ): Promise<unknown> {
     return this.giftBatchService.updateGiftBatch(batchId, payload ?? {});
   }
 }

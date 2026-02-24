@@ -209,7 +209,10 @@ export class GiftBatchDonorMatchService {
   private readonly logContext = GiftBatchDonorMatchService.name;
   private readonly runsById = new Map<string, DonorMatchRunState>();
   private readonly activeRunIdByBatch = new Map<string, string>();
-  private readonly createDonorsRunsById = new Map<string, CreateDonorsRunState>();
+  private readonly createDonorsRunsById = new Map<
+    string,
+    CreateDonorsRunState
+  >();
   private readonly activeCreateDonorsRunIdByBatch = new Map<string, string>();
   private readonly lookupDelayMs: number;
   private readonly createChunkSize: number;
@@ -228,7 +231,9 @@ export class GiftBatchDonorMatchService {
       250,
     );
     this.lookupBatchSize = this.resolveChunkSize(
-      this.configService.get<string>('FUNDRAISING_DONOR_MATCH_LOOKUP_BATCH_SIZE'),
+      this.configService.get<string>(
+        'FUNDRAISING_DONOR_MATCH_LOOKUP_BATCH_SIZE',
+      ),
       20,
     );
     this.createChunkSize = this.resolveChunkSize(
@@ -253,7 +258,10 @@ export class GiftBatchDonorMatchService {
     const existingRunId = this.activeRunIdByBatch.get(batchId);
     if (existingRunId) {
       const existing = this.runsById.get(existingRunId);
-      if (existing && (existing.status === 'queued' || existing.status === 'running')) {
+      if (
+        existing &&
+        (existing.status === 'queued' || existing.status === 'running')
+      ) {
         throw new ConflictException(
           `A donor-match run is already active for batch ${batchId}`,
         );
@@ -312,7 +320,10 @@ export class GiftBatchDonorMatchService {
     const existingRunId = this.activeCreateDonorsRunIdByBatch.get(batchId);
     if (existingRunId) {
       const existing = this.createDonorsRunsById.get(existingRunId);
-      if (existing && (existing.status === 'queued' || existing.status === 'running')) {
+      if (
+        existing &&
+        (existing.status === 'queued' || existing.status === 'running')
+      ) {
         throw new ConflictException(
           `A create-donors run is already active for batch ${batchId}`,
         );
@@ -377,7 +388,10 @@ export class GiftBatchDonorMatchService {
     );
 
     try {
-      const candidates = await this.loadCandidateRows(state.batchId, state.maxRows);
+      const candidates = await this.loadCandidateRows(
+        state.batchId,
+        state.maxRows,
+      );
       state.totalCandidates = candidates.length;
 
       const lookupCache = new Map<string, DonorMatchOutcomeTemplate>();
@@ -512,7 +526,10 @@ export class GiftBatchDonorMatchService {
     const creatableEntries: CreateDonorEntry[] = [];
     const intents: RowPersistenceIntent[] = [];
     const processedAt = new Date().toISOString();
-    const selectedRows = await this.loadSelectedRowsForCreate(batchId, stagingIds);
+    const selectedRows = await this.loadSelectedRowsForCreate(
+      batchId,
+      stagingIds,
+    );
 
     const pushOutcome = (outcome: DonorMatchOutcome) => {
       outcomes.push(outcome);
@@ -534,9 +551,10 @@ export class GiftBatchDonorMatchService {
     };
 
     for (const stagingId of stagingIds) {
-      let row = selectedRows.get(stagingId);
+      const row = selectedRows.get(stagingId);
       if (!row) {
-        const directRow = await this.giftStagingService.getGiftStagingById(stagingId);
+        const directRow =
+          await this.giftStagingService.getGiftStagingById(stagingId);
         if (
           directRow &&
           this.normalizeOptionalString(directRow.giftBatchId) &&
@@ -583,7 +601,10 @@ export class GiftBatchDonorMatchService {
         continue;
       }
 
-      if (this.hasNonEmptyString(row.donorId) || this.hasNonEmptyString(row.companyId)) {
+      if (
+        this.hasNonEmptyString(row.donorId) ||
+        this.hasNonEmptyString(row.companyId)
+      ) {
         const persistence = this.buildOutcomePersistenceForCreateRow(
           row,
           {
@@ -592,7 +613,10 @@ export class GiftBatchDonorMatchService {
             reason: 'row_already_has_identity',
           },
           {
-            dedupeStatus: this.resolveDedupeStatus('already_resolved', row.dedupeStatus),
+            dedupeStatus: this.resolveDedupeStatus(
+              'already_resolved',
+              row.dedupeStatus,
+            ),
           },
           runId,
           processedAt,
@@ -765,7 +789,9 @@ export class GiftBatchDonorMatchService {
     processedAt: string,
   ): Promise<OutcomePersistence> {
     try {
-      const donorId = await this.personIdentityService.createPerson(entry.contact);
+      const donorId = await this.personIdentityService.createPerson(
+        entry.contact,
+      );
       return this.buildOutcomePersistenceForCreateRow(
         entry.row,
         {
@@ -793,7 +819,10 @@ export class GiftBatchDonorMatchService {
           reason,
         },
         {
-          dedupeStatus: this.resolveDedupeStatus('error', entry.row.dedupeStatus),
+          dedupeStatus: this.resolveDedupeStatus(
+            'error',
+            entry.row.dedupeStatus,
+          ),
           errorDetail: reason,
         },
         runId,
@@ -813,7 +842,10 @@ export class GiftBatchDonorMatchService {
     const processedAt = new Date().toISOString();
 
     for (const row of rows) {
-      if (this.hasNonEmptyString(row.donorId) || this.hasNonEmptyString(row.companyId)) {
+      if (
+        this.hasNonEmptyString(row.donorId) ||
+        this.hasNonEmptyString(row.companyId)
+      ) {
         const persistence = this.buildOutcomePersistenceForRow(
           row,
           state.runId,
@@ -877,9 +909,16 @@ export class GiftBatchDonorMatchService {
       unresolvedRows.push(row);
     }
 
-    for (let index = 0; index < unresolvedRows.length; index += this.lookupBatchSize) {
+    for (
+      let index = 0;
+      index < unresolvedRows.length;
+      index += this.lookupBatchSize
+    ) {
       const chunk = unresolvedRows.slice(index, index + this.lookupBatchSize);
-      const chunkOutcomes = await this.evaluateRowsByBatchLookup(chunk, lookupCache);
+      const chunkOutcomes = await this.evaluateRowsByBatchLookup(
+        chunk,
+        lookupCache,
+      );
 
       for (const resolved of chunkOutcomes) {
         const row = rowMap.get(resolved.rowId);
@@ -898,7 +937,10 @@ export class GiftBatchDonorMatchService {
         this.recordOutcome(state, persistence.outcome);
       }
 
-      if (this.lookupDelayMs > 0 && index + this.lookupBatchSize < unresolvedRows.length) {
+      if (
+        this.lookupDelayMs > 0 &&
+        index + this.lookupBatchSize < unresolvedRows.length
+      ) {
         await this.sleep(this.lookupDelayMs);
       }
     }
@@ -918,7 +960,10 @@ export class GiftBatchDonorMatchService {
     const lookupResults =
       await this.personIdentityService.lookupDuplicateCandidatesBatch(contacts);
 
-    const outcomes: Array<{ rowId: string; outcome: DonorMatchOutcomeTemplate }> = [];
+    const outcomes: Array<{
+      rowId: string;
+      outcome: DonorMatchOutcomeTemplate;
+    }> = [];
 
     for (let index = 0; index < rows.length; index += 1) {
       const row = rows[index];
@@ -969,7 +1014,9 @@ export class GiftBatchDonorMatchService {
     ) as DonorMatchOutcomeTemplate;
   }
 
-  private async persistRowIntents(intents: RowPersistenceIntent[]): Promise<void> {
+  private async persistRowIntents(
+    intents: RowPersistenceIntent[],
+  ): Promise<void> {
     if (intents.length === 0) {
       return;
     }
@@ -1019,13 +1066,19 @@ export class GiftBatchDonorMatchService {
     }
 
     if (stagingIds.length === 1) {
-      await this.giftStagingService.patchGiftStagingById(stagingIds[0], updates);
+      await this.giftStagingService.patchGiftStagingById(
+        stagingIds[0],
+        updates,
+      );
       return;
     }
 
     if (stagingIds.length <= 60) {
       try {
-        await this.giftStagingService.patchGiftStagingBatchByIds(stagingIds, updates);
+        await this.giftStagingService.patchGiftStagingBatchByIds(
+          stagingIds,
+          updates,
+        );
         return;
       } catch {
         const midpoint = Math.ceil(stagingIds.length / 2);
@@ -1119,7 +1172,7 @@ export class GiftBatchDonorMatchService {
       processingDiagnostics: diagnostics,
       errorDetail:
         outcome.status === 'error'
-          ? outcome.reason ?? 'Donor match failed'
+          ? (outcome.reason ?? 'Donor match failed')
           : null,
     };
 
@@ -1127,16 +1180,12 @@ export class GiftBatchDonorMatchService {
       updates.donorId = outcome.matchedDonorId;
     }
 
-    const intent = this.buildRowPersistenceIntentIfChanged(
-      row.id,
-      updates,
-      {
-        donorId: row.donorId,
-        dedupeStatus: row.dedupeStatus,
-        errorDetail: row.errorDetail,
-        processingDiagnostics: row.processingDiagnostics,
-      },
-    );
+    const intent = this.buildRowPersistenceIntentIfChanged(row.id, updates, {
+      donorId: row.donorId,
+      dedupeStatus: row.dedupeStatus,
+      errorDetail: row.errorDetail,
+      processingDiagnostics: row.processingDiagnostics,
+    });
 
     return {
       outcome: {
@@ -1247,9 +1296,9 @@ export class GiftBatchDonorMatchService {
   private extractExistingIdentityResolution(
     diagnostics: Record<string, unknown>,
   ): IdentityResolutionDiagnostics | undefined {
-    return extractExistingIdentityResolutionFromDiagnosticsFn(
-      diagnostics,
-    ) as IdentityResolutionDiagnostics | undefined;
+    return extractExistingIdentityResolutionFromDiagnosticsFn(diagnostics) as
+      | IdentityResolutionDiagnostics
+      | undefined;
   }
 
   private isSameIdentityResolutionOutcome(
@@ -1267,7 +1316,10 @@ export class GiftBatchDonorMatchService {
     return serializeComparableValueForDonorMatchFn(value);
   }
 
-  private recordOutcome(state: DonorMatchRunState, outcome: DonorMatchOutcome): void {
+  private recordOutcome(
+    state: DonorMatchRunState,
+    outcome: DonorMatchOutcome,
+  ): void {
     state.attempted += 1;
     switch (outcome.status) {
       case 'already_resolved':
@@ -1322,7 +1374,10 @@ export class GiftBatchDonorMatchService {
         if (row.processingStatus === 'processed') {
           continue;
         }
-        if (this.hasNonEmptyString(row.donorId) || this.hasNonEmptyString(row.companyId)) {
+        if (
+          this.hasNonEmptyString(row.donorId) ||
+          this.hasNonEmptyString(row.companyId)
+        ) {
           continue;
         }
         candidates.push(row);
@@ -1413,7 +1468,10 @@ export class GiftBatchDonorMatchService {
   }
 
   private extractContact(
-    row: Pick<CreateDonorRow, 'donorFirstName' | 'donorLastName' | 'donorEmail'>,
+    row: Pick<
+      CreateDonorRow,
+      'donorFirstName' | 'donorLastName' | 'donorEmail'
+    >,
   ): PersonIdentityInput {
     return extractContactForDonorMatchFn(row);
   }
@@ -1430,7 +1488,10 @@ export class GiftBatchDonorMatchService {
   }
 
   private async ensureBatchExists(batchId: string): Promise<void> {
-    const response = (await this.giftBatchService.getGiftBatch(batchId, {})) as {
+    const response = (await this.giftBatchService.getGiftBatch(
+      batchId,
+      {},
+    )) as {
       data?: { giftBatch?: { id?: string } };
     };
     const foundId = response?.data?.giftBatch?.id;
@@ -1552,7 +1613,9 @@ export class GiftBatchDonorMatchService {
     return selected;
   }
 
-  private mapListItemToCreateDonorRow(row: GiftStagingListItem): CreateDonorRow {
+  private mapListItemToCreateDonorRow(
+    row: GiftStagingListItem,
+  ): CreateDonorRow {
     return {
       id: row.id,
       giftBatchId: row.giftBatchId,
@@ -1567,7 +1630,9 @@ export class GiftBatchDonorMatchService {
     };
   }
 
-  private mapRecordToCreateDonorRow(row: GiftStagingRecordModel): CreateDonorRow {
+  private mapRecordToCreateDonorRow(
+    row: GiftStagingRecordModel,
+  ): CreateDonorRow {
     return {
       id: row.id,
       giftBatchId: row.giftBatchId,

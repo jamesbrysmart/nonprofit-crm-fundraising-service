@@ -9,7 +9,12 @@ export class GiftBatchService {
 
   async listGiftBatches(query: Record<string, unknown>): Promise<unknown> {
     const path = this.buildPath('/giftBatches', query);
-    return this.twentyApiService.request('GET', path, undefined, this.logContext);
+    return this.twentyApiService.request(
+      'GET',
+      path,
+      undefined,
+      this.logContext,
+    );
   }
 
   async createGiftBatch(payload: unknown): Promise<unknown> {
@@ -21,11 +26,19 @@ export class GiftBatchService {
     );
   }
 
-  async getGiftBatch(batchId: string, query: Record<string, unknown>): Promise<unknown> {
+  async getGiftBatch(
+    batchId: string,
+    query: Record<string, unknown>,
+  ): Promise<unknown> {
     const trimmedId = this.ensureId(batchId);
     const basePath = `/giftBatches/${encodeURIComponent(trimmedId)}`;
     const path = this.buildPath(basePath, query);
-    return this.twentyApiService.request('GET', path, undefined, this.logContext);
+    return this.twentyApiService.request(
+      'GET',
+      path,
+      undefined,
+      this.logContext,
+    );
   }
 
   async updateGiftBatch(batchId: string, payload: unknown): Promise<unknown> {

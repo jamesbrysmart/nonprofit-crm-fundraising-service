@@ -152,7 +152,9 @@ export class GiftBatchProcessingService {
       this.configService.get<string>('FUNDRAISING_BATCH_PROCESS_CHUNK_SIZE'),
     );
     this.batchDelayMs = this.resolveBatchDelayMs(
-      this.configService.get<string>('FUNDRAISING_BATCH_PROCESS_BATCH_DELAY_MS'),
+      this.configService.get<string>(
+        'FUNDRAISING_BATCH_PROCESS_BATCH_DELAY_MS',
+      ),
     );
   }
 
@@ -170,7 +172,10 @@ export class GiftBatchProcessingService {
     const existingRunId = this.activeRunIdByBatch.get(batchId);
     if (existingRunId) {
       const existing = this.runsById.get(existingRunId);
-      if (existing && (existing.status === 'queued' || existing.status === 'running')) {
+      if (
+        existing &&
+        (existing.status === 'queued' || existing.status === 'running')
+      ) {
         throw new ConflictException(
           `A processing run is already active for batch ${batchId}`,
         );
@@ -249,7 +254,10 @@ export class GiftBatchProcessingService {
     );
 
     try {
-      const candidates = await this.loadCandidateRows(state.batchId, state.maxRows);
+      const candidates = await this.loadCandidateRows(
+        state.batchId,
+        state.maxRows,
+      );
       state.totalCandidates = candidates.length;
       state.identityReadiness = computeIdentityReadiness(candidates);
 
@@ -370,10 +378,17 @@ export class GiftBatchProcessingService {
     state: GiftBatchRunState,
     candidates: GiftStagingListItem[],
   ): Promise<void> {
-    for (let index = 0; index < candidates.length; index += this.batchChunkSize) {
+    for (
+      let index = 0;
+      index < candidates.length;
+      index += this.batchChunkSize
+    ) {
       const chunk = candidates.slice(index, index + this.batchChunkSize);
       await this.processHybridChunk(state, chunk);
-      if (this.batchDelayMs > 0 && index + this.batchChunkSize < candidates.length) {
+      if (
+        this.batchDelayMs > 0 &&
+        index + this.batchChunkSize < candidates.length
+      ) {
         await this.sleep(this.batchDelayMs);
       }
     }
@@ -386,10 +401,7 @@ export class GiftBatchProcessingService {
     const batchEntries: BatchGiftEntry[] = [];
 
     for (const row of rows) {
-      if (
-        !isRowBatchProcessable(row) ||
-        requiresRowFallbackForParity(row)
-      ) {
+      if (!isRowBatchProcessable(row) || requiresRowFallbackForParity(row)) {
         await this.processSingleRowFallback(state, row);
         continue;
       }
@@ -449,7 +461,11 @@ export class GiftBatchProcessingService {
       if (entries.length <= 1) {
         const [single] = entries;
         if (single) {
-          await this.processSingleRowFallback(state, single.row, batchErrorReason);
+          await this.processSingleRowFallback(
+            state,
+            single.row,
+            batchErrorReason,
+          );
         }
         return;
       }
@@ -475,7 +491,9 @@ export class GiftBatchProcessingService {
     }
 
     if (writebacks.length <= 60) {
-      const allowedIds = new Set(writebacks.map((writeback) => writeback.stagingId));
+      const allowedIds = new Set(
+        writebacks.map((writeback) => writeback.stagingId),
+      );
       try {
         await this.giftStagingService.upsertGiftStagingBatch(
           writebacks.map((writeback) => ({
@@ -603,7 +621,9 @@ export class GiftBatchProcessingService {
     return mapped;
   }
 
-  private buildBatchGiftEntry(row: GiftStagingListItem): BatchGiftEntry | undefined {
+  private buildBatchGiftEntry(
+    row: GiftStagingListItem,
+  ): BatchGiftEntry | undefined {
     const amountMicros =
       typeof row.amountMicros === 'number' && Number.isFinite(row.amountMicros)
         ? Math.round(row.amountMicros)
@@ -648,7 +668,8 @@ export class GiftBatchProcessingService {
       isInKind: typeof row.isInKind === 'boolean' ? row.isInKind : undefined,
       inKindDescription: normalizeOptionalString(row.inKindDescription),
       estimatedValue:
-        typeof row.estimatedValue === 'number' && Number.isFinite(row.estimatedValue)
+        typeof row.estimatedValue === 'number' &&
+        Number.isFinite(row.estimatedValue)
           ? row.estimatedValue
           : undefined,
       giftPayoutId: normalizeOptionalString(row.giftPayoutId),
@@ -658,7 +679,8 @@ export class GiftBatchProcessingService {
         normalizeOptionalString(row.feeCurrencyCode)
           ? {
               amountMicros: Math.round(row.feeAmountMicros),
-              currencyCode: normalizeOptionalString(row.feeCurrencyCode) ?? currencyCode,
+              currencyCode:
+                normalizeOptionalString(row.feeCurrencyCode) ?? currencyCode,
             }
           : undefined,
     };
@@ -669,7 +691,10 @@ export class GiftBatchProcessingService {
     };
   }
 
-  private recordResult(state: GiftBatchRunState, result: ProcessGiftResult): void {
+  private recordResult(
+    state: GiftBatchRunState,
+    result: ProcessGiftResult,
+  ): void {
     if (result.status === 'processed') {
       this.recordProcessed(state, result.stagingId);
       return;
@@ -808,7 +833,9 @@ export class GiftBatchProcessingService {
     return 'Batch create request failed';
   }
 
-  private extractMessagesFromHttpExceptionResponse(response: unknown): string[] {
+  private extractMessagesFromHttpExceptionResponse(
+    response: unknown,
+  ): string[] {
     if (Array.isArray(response)) {
       return response.filter(
         (entry): entry is string =>
@@ -817,8 +844,9 @@ export class GiftBatchProcessingService {
     }
 
     if (response && typeof response === 'object') {
-      const messageField = (response as { messages?: unknown; message?: unknown })
-        .messages;
+      const messageField = (
+        response as { messages?: unknown; message?: unknown }
+      ).messages;
       if (Array.isArray(messageField)) {
         return messageField.filter(
           (entry): entry is string =>
@@ -826,7 +854,10 @@ export class GiftBatchProcessingService {
         );
       }
       const fallbackMessage = (response as { message?: unknown }).message;
-      if (typeof fallbackMessage === 'string' && fallbackMessage.trim().length > 0) {
+      if (
+        typeof fallbackMessage === 'string' &&
+        fallbackMessage.trim().length > 0
+      ) {
         return [fallbackMessage.trim()];
       }
     }
@@ -843,7 +874,10 @@ export class GiftBatchProcessingService {
     return [];
   }
 
-  private pushOutcome(state: GiftBatchRunState, outcome: BatchRunOutcome): void {
+  private pushOutcome(
+    state: GiftBatchRunState,
+    outcome: BatchRunOutcome,
+  ): void {
     state.outcomes.push(outcome);
     if (state.outcomes.length > MAX_OUTCOMES_RETAINED) {
       state.outcomes = state.outcomes.slice(
@@ -856,7 +890,10 @@ export class GiftBatchProcessingService {
     id: string;
     status: string;
   }> {
-    const response = (await this.giftBatchService.getGiftBatch(batchId, {})) as {
+    const response = (await this.giftBatchService.getGiftBatch(
+      batchId,
+      {},
+    )) as {
       data?: { giftBatch?: { id?: string; status?: string | null } };
     };
     const foundId = response?.data?.giftBatch?.id;
@@ -880,7 +917,9 @@ export class GiftBatchProcessingService {
     );
   }
 
-  private async recoverMissingActiveRunByBatchId(batchId: string): Promise<void> {
+  private async recoverMissingActiveRunByBatchId(
+    batchId: string,
+  ): Promise<void> {
     try {
       const batchRecord = await this.getBatchRecord(batchId);
       await this.recoverMissingActiveRun(batchRecord);
@@ -902,7 +941,10 @@ export class GiftBatchProcessingService {
       return;
     }
     const activeState = this.runsById.get(activeRunId);
-    if (!activeState || activeState.status !== 'queued' && activeState.status !== 'running') {
+    if (
+      !activeState ||
+      (activeState.status !== 'queued' && activeState.status !== 'running')
+    ) {
       await this.safeUpdateBatchStatus(batchRecord.id, 'process_failed');
     }
   }
