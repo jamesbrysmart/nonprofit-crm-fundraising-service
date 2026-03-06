@@ -1,5 +1,3 @@
-import { GiftDrawerFocus } from './types';
-
 interface DrawerHeaderProps {
   stagingId: string | null;
   title?: string;

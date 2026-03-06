@@ -84,6 +84,9 @@ export function DrawerReviewSection({
 
   const donorName = `${editForm.donorFirstName} ${editForm.donorLastName}`.trim();
   const donorEmail = editForm.donorEmail.trim();
+  const donorHelpText = detail.donorId
+    ? 'A donor is linked. You can review or change the match before processing.'
+    : 'No donor linked yet. Confirm a match or search the directory before processing.';
 
   return (
     <section className="drawer-section">
@@ -131,9 +134,7 @@ export function DrawerReviewSection({
               {showDonorFields ? 'Hide edits' : 'Edit details'}
             </button>
           </div>
-          <p className="f-help-text f-m-0">
-            No donor linked yet. Confirm a match or search the directory before processing.
-          </p>
+          <p className="f-help-text f-m-0">{donorHelpText}</p>
           {showDonorFields ? (
             <div className="f-space-y-3">
               <div className="f-field">

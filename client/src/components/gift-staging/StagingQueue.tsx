@@ -14,6 +14,7 @@ import { StagingQueueSummary } from './StagingQueueSummary';
 import { StagingQueueTable } from './StagingQueueTable';
 import { mapQueueRows, HIGH_VALUE_THRESHOLD } from './stagingQueueUtils';
 import { useGiftBatchLookup } from '../../hooks/useGiftBatchLookup';
+import { QueuePanel } from '../operations-shell/QueuePanel';
 
 const COLUMN_OPTIONS = [
   { key: 'stagingId', label: 'Staging ID', required: true },
@@ -516,7 +517,7 @@ export function StagingQueue(): JSX.Element {
 
   return (
     <>
-      <section className="section-unstyled f-space-y-6">
+      <QueuePanel>
         <StagingQueueSummary
           statusSummary={statusSummary}
           searchValue={searchValue}
@@ -553,23 +554,24 @@ export function StagingQueue(): JSX.Element {
         />
 
         <StagingQueueTable
-        rows={filteredRows}
-        loading={loading}
-        error={error}
-        onReview={(id) => openDrawer(id)}
-        onMarkReady={(id) => {
-          void markReady(id);
-        }}
-        onProcess={(id) => {
-          void processNow(id);
-        }}
-        onRetry={(id) => {
-          void retryProcessing(id);
-        }}
-        processingIds={processingIds}
-        visibleColumns={visibleColumns}
-      />
-    </section>
+          rows={filteredRows}
+          loading={loading}
+          error={error}
+          hasActiveFilters={hasActiveFilters}
+          onReview={(id) => openDrawer(id)}
+          onMarkReady={(id) => {
+            void markReady(id);
+          }}
+          onProcess={(id) => {
+            void processNow(id);
+          }}
+          onRetry={(id) => {
+            void retryProcessing(id);
+          }}
+          processingIds={processingIds}
+          visibleColumns={visibleColumns}
+        />
+      </QueuePanel>
 
       <GiftStagingDrawer
         stagingId={selectedStagingId}

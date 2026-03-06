@@ -23,7 +23,7 @@
   }
 
   .f-card {
-    @apply f-bg-white f-border f-border-slate-200 f-rounded-xl f-shadow-card;
+    @apply f-bg-white f-border f-border-slate-200 f-rounded-xl f-shadow-card f-ring-1 f-ring-slate-100;
   }
 
   .f-heading-lg {
@@ -43,7 +43,7 @@
   }
 
   .f-badge {
-    @apply f-inline-flex f-items-center f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-xs f-font-semibold f-uppercase f-tracking-wide f-px-2.5 f-py-0.5;
+    @apply f-inline-flex f-items-center f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-[11px] f-font-semibold f-px-2.5 f-py-0.5;
   }
 
   .f-pill-status--info {
@@ -71,15 +71,15 @@
   }
 
   .f-btn {
-    @apply f-inline-flex f-items-center f-justify-center f-gap-2 f-rounded-lg f-border f-text-sm f-font-semibold f-transition-colors focus-visible:f-ring-2 focus-visible:f-ring-primary/30 disabled:f-opacity-60 disabled:f-cursor-not-allowed;
+    @apply f-inline-flex f-items-center f-justify-center f-gap-2 f-rounded-lg f-border f-px-3.5 f-py-2 f-text-sm f-font-semibold f-transition-colors focus-visible:f-ring-2 focus-visible:f-ring-primary/30 disabled:f-opacity-60 disabled:f-cursor-not-allowed;
   }
 
   .f-btn--primary {
-    @apply f-btn f-border-primary f-bg-primary f-text-white hover:f-border-primary-dark hover:f-bg-primary-dark;
+    @apply f-btn f-border-primary f-bg-primary f-text-white f-shadow-sm hover:f-border-primary-dark hover:f-bg-primary-dark;
   }
 
   .f-btn--secondary {
-    @apply f-btn f-border-slate-200 f-bg-white f-text-ink hover:f-border-slate-400 hover:f-bg-slate-50;
+    @apply f-btn f-border-slate-200 f-bg-white f-text-ink f-shadow-sm hover:f-border-slate-400 hover:f-bg-slate-50;
   }
 
   .f-btn--ghost {
@@ -87,7 +87,7 @@
   }
 
   .f-alert {
-    @apply f-rounded-lg f-border f-px-3 f-py-2 f-text-sm;
+    @apply f-rounded-xl f-border f-px-3 f-py-2 f-text-sm;
   }
 
   .f-alert--error {
@@ -108,6 +108,14 @@
 
   .f-state-block {
     @apply f-rounded-lg f-border f-border-slate-200 f-bg-slate-50 f-text-sm f-text-slate-700 f-p-4;
+  }
+
+  .f-disclosure-card {
+    @apply f-rounded-xl f-border f-border-slate-200 f-bg-white/95 f-shadow-sm f-p-3;
+  }
+
+  .f-disclosure-summary {
+    @apply f-text-sm f-font-semibold f-text-ink f-cursor-pointer;
   }
 
   .f-field {
