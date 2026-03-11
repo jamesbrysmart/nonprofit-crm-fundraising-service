@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchPersonById } from '../api/people';
 import { DonorDisplay } from '../types/donor';
-import { fallbackCompanyDisplay, personRecordToDisplay } from '../utils/donorAdapters';
+import { fallbackLinkedDonorDisplay, personRecordToDisplay } from '../utils/donorAdapters';
 
 export function useStagingDonorHydration(candidateIds: string[] | undefined) {
   const [candidates, setCandidates] = useState<DonorDisplay[]>([]);
@@ -23,7 +23,7 @@ export function useStagingDonorHydration(candidateIds: string[] | undefined) {
         if (record) {
           results.push(personRecordToDisplay(record));
         } else {
-          results.push(fallbackCompanyDisplay(id));
+          results.push(fallbackLinkedDonorDisplay(id));
         }
       }
       if (!cancelled) {

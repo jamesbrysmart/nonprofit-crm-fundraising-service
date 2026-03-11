@@ -19,6 +19,7 @@ export interface GiftCreatePayload {
     currencyCode: string;
     amountMicros: number;
   };
+  fundId?: string;
   appealId?: string;
   giftDate?: string;
   name?: string;

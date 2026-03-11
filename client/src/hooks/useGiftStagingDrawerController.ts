@@ -7,6 +7,7 @@ import {
   updateGiftStagingStatus,
 } from '../api';
 import { useAppealOptions } from './useAppealOptions';
+import { useFundOptions } from './useFundOptions';
 import { useGiftStagingDetail } from './useGiftStagingDetail';
 import { GiftDrawerFocus } from '../components/gift-staging/types';
 import { GIFT_INTENT_OPTIONS, GiftIntentOption, getGiftIntentLabel } from '../types/giftIntent';
@@ -77,6 +78,11 @@ export function useGiftStagingDrawerController(
     loading: appealsLoading,
     error: appealError,
   } = useAppealOptions();
+  const {
+    options: fundOptions,
+    loading: fundsLoading,
+    error: fundError,
+  } = useFundOptions();
 
   const appealListId = useMemo(
     () => (stagingId ? `drawer-appeal-options-${stagingId}` : 'drawer-appeal-options'),
@@ -380,6 +386,9 @@ export function useGiftStagingDrawerController(
     appealOptions,
     appealsLoading,
     appealError,
+    fundOptions,
+    fundsLoading,
+    fundError,
     appealListId,
     editForm,
     handleFieldChange,

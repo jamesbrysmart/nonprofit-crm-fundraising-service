@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react';
+import type { FundRecord } from '../../api';
 
 export type GiftDetailsFormValues = {
   amount: string;
@@ -17,6 +18,9 @@ export type GiftDetailsFormValues = {
 export type GiftDetailsFormProps = {
   values: GiftDetailsFormValues;
   onChange: (field: keyof GiftDetailsFormValues, value: string | boolean) => void;
+  fundOptions?: FundRecord[];
+  fundsLoading?: boolean;
+  fundsError?: string | null;
   appealOptions?: Array<{ id: string; name?: string | null }>;
   appealsLoading?: boolean;
   appealsError?: string | null;
@@ -32,6 +36,9 @@ export type GiftDetailsFormProps = {
 export function GiftDetailsForm({
   values,
   onChange,
+  fundOptions = [],
+  fundsLoading,
+  fundsError,
   appealOptions = [],
   appealsLoading,
   appealsError,
@@ -95,13 +102,38 @@ export function GiftDetailsForm({
       {showFund ? (
         <div className="f-field">
           <label className="f-field-label">Fund (optional)</label>
-          <input
-            type="text"
-            className="f-input"
-            value={values.fundId ?? ''}
-            onChange={handleString('fundId')}
-            disabled={disabled}
-          />
+          {fundOptions.length > 0 || fundsLoading ? (
+            <>
+              <select
+                className="f-input"
+                value={values.fundId ?? ''}
+                onChange={handleString('fundId')}
+                disabled={disabled || (fundsLoading && fundOptions.length === 0)}
+              >
+                <option value="">No fund</option>
+                {fundOptions.map((fund) => (
+                  <option key={fund.id} value={fund.id}>
+                    {fund.name ?? 'Untitled fund'}
+                    {fund.code ? ` (${fund.code})` : ''}
+                  </option>
+                ))}
+              </select>
+              {fundsLoading ? (
+                <span className="f-help-text f-text-slate-500">Loading funds…</span>
+              ) : fundsError ? (
+                <span className="f-help-text f-text-danger">{fundsError}</span>
+              ) : null}
+            </>
+          ) : (
+            <input
+              type="text"
+              className="f-input"
+              value={values.fundId ?? ''}
+              onChange={handleString('fundId')}
+              disabled={disabled}
+              placeholder="Enter fund id"
+            />
+          )}
         </div>
       ) : null}
 
