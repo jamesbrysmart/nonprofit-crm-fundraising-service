@@ -1,6 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchRecurringAgreements, RecurringAgreementListItem } from '../api';
-import { statusToneClass } from './gift-staging/queueStatusTone';
+import { useMemo } from 'react';
+import { RecurringAgreementListItem } from '../api';
+import {
+  AgreementSort,
+  getDayDelta,
+  isDelinquentAgreement,
+  isPausedAgreement,
+  useRecurringAgreementBrowser,
+  RECURRING_SORT_OPTIONS,
+} from '../hooks/useRecurringAgreementBrowser';
+import { useStagingDonorHydration } from '../hooks/useStagingDonorHydration';
+import { ActionDrawer } from './operations-shell/ActionDrawer';
+import { SummaryBand } from './operations-shell/SummaryBand';
+import { ActionFooter } from './ui/ActionFooter';
+import { AppliedFilterChips } from './ui/AppliedFilterChips';
+import { DataQueueTable } from './ui/DataQueueTable';
+import { DrawerSection } from './ui/DrawerSection';
+import { EmptyState } from './ui/EmptyState';
+import { FilterChipGroup } from './ui/FilterChipGroup';
+import { InlineAlert } from './ui/InlineAlert';
+import { MetricCard } from './ui/MetricCard';
+import { PaginationControls } from './ui/PaginationControls';
+import { RowActionCell } from './ui/RowActionCell';
+import { SearchBar } from './ui/SearchBar';
+import { operationsVisual } from './ui/operationsVisual';
+
+type AgreementStatusTone = 'info' | 'success' | 'warning' | 'danger';
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
@@ -9,8 +33,6 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
 });
 
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
-
-type AgreementStatusTone = 'info' | 'success' | 'warning' | 'danger';
 
 function formatAmount(item: RecurringAgreementListItem): string {
   if (typeof item.amountMicros !== 'number') {
@@ -43,302 +65,546 @@ function formatDate(value?: string): string {
   return dateFormatter.format(date);
 }
 
-function isPausedAgreement(agreement: RecurringAgreementListItem): boolean {
-  const status = (agreement.status ?? '').toLowerCase();
-  return status === 'paused' || status === 'canceled';
-}
-
-function isDelinquentAgreement(agreement: RecurringAgreementListItem): boolean {
-  return (agreement.status ?? '').toLowerCase() === 'delinquent';
-}
-
-function isOverdueAgreement(agreement: RecurringAgreementListItem): boolean {
-  if (!agreement.nextExpectedAt) {
-    return false;
+function toneToAlert(tone: AgreementStatusTone): 'info' | 'warning' | 'error' | 'success' {
+  if (tone === 'danger') {
+    return 'error';
   }
-  const status = (agreement.status ?? '').toLowerCase();
-  if (status !== 'active') {
-    return false;
-  }
-  const nextDate = new Date(agreement.nextExpectedAt);
-  if (Number.isNaN(nextDate.getTime())) {
-    return false;
-  }
-  const today = new Date();
-  return nextDate.getTime() < today.setHours(0, 0, 0, 0);
-}
-
-function agreementStatusTone(agreement: RecurringAgreementListItem): AgreementStatusTone {
-  if (isDelinquentAgreement(agreement)) {
-    return 'danger';
-  }
-  if (isPausedAgreement(agreement)) {
+  if (tone === 'warning') {
     return 'warning';
   }
-  if (isOverdueAgreement(agreement)) {
-    return 'warning';
+  if (tone === 'success') {
+    return 'success';
   }
   return 'info';
 }
 
-export function RecurringAgreementList(): JSX.Element {
-  const [agreements, setAgreements] = useState<RecurringAgreementListItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [activeFilter, setActiveFilter] = useState<'all' | 'overdue' | 'paused' | 'delinquent'>('all');
+function getAgreementHealth(agreement: RecurringAgreementListItem): {
+  label: string;
+  tone: AgreementStatusTone;
+  detail: string;
+} {
+  const delta = getDayDelta(agreement.nextExpectedAt);
 
-  const load = useCallback(
-    async (mode: 'initial' | 'refresh' = 'initial') => {
-      if (mode === 'refresh') {
-        setIsRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setError(null);
-
-      try {
-        const records = await fetchRecurringAgreements({ limit: 50 });
-        setAgreements(records);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to load agreements.';
-        setError(message);
-        setAgreements([]);
-      } finally {
-        if (mode === 'refresh') {
-          setIsRefreshing(false);
-        } else {
-          setLoading(false);
-        }
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    void load('initial');
-  }, [load]);
-
-  const summary = useMemo(() => {
-    let overdue = 0;
-    let paused = 0;
-    let delinquent = 0;
-    agreements.forEach((agreement) => {
-      if (isOverdueAgreement(agreement)) {
-        overdue += 1;
-      }
-      if (isPausedAgreement(agreement)) {
-        paused += 1;
-      }
-      if (isDelinquentAgreement(agreement)) {
-        delinquent += 1;
-      }
-    });
+  if (isDelinquentAgreement(agreement)) {
     return {
-      total: agreements.length,
-      overdue,
-      paused,
-      delinquent,
-      active: agreements.length - paused - delinquent,
+      label: 'Delinquent',
+      tone: 'danger',
+      detail: 'Repeated failures or mandate issues need staff attention before this agreement can recover.',
     };
-  }, [agreements]);
+  }
 
-  const rows = useMemo(() => agreements, [agreements]);
+  if (isPausedAgreement(agreement)) {
+    return {
+      label: 'Paused or canceled',
+      tone: 'warning',
+      detail: 'This agreement is not expected to produce the next installment until its status changes.',
+    };
+  }
 
-  const filteredRows = useMemo(() => {
-    switch (activeFilter) {
-      case 'overdue':
-        return rows.filter((agreement) => isOverdueAgreement(agreement));
-      case 'paused':
-        return rows.filter((agreement) => isPausedAgreement(agreement));
-      case 'delinquent':
-        return rows.filter((agreement) => isDelinquentAgreement(agreement));
-      default:
-        return rows;
-    }
-  }, [rows, activeFilter]);
+  if (delta !== null && delta < 0) {
+    return {
+      label: `Overdue by ${Math.abs(delta)}d`,
+      tone: 'warning',
+      detail: 'The next expected installment date has passed without a normal active-state progression.',
+    };
+  }
 
-  const handleSelectFilter = (filter: 'overdue' | 'paused' | 'delinquent') => {
-    setActiveFilter((current) => (current === filter ? 'all' : filter));
+  if (delta !== null && delta === 0) {
+    return {
+      label: 'Due today',
+      tone: 'info',
+      detail: 'The next expected installment lands today, so watch for normal provider progression.',
+    };
+  }
+
+  if (delta !== null && delta > 0) {
+    return {
+      label: `Due in ${delta}d`,
+      tone: 'info',
+      detail: 'The agreement is currently on schedule based on the next expected installment date.',
+    };
+  }
+
+  return {
+    label: agreement.status ?? 'Active',
+    tone: 'info',
+    detail: 'This agreement has no next expected date yet, so review provider context and agreement status.',
   };
+}
+
+export function RecurringAgreementList(): JSX.Element {
+  const {
+    agreements,
+    loading,
+    error,
+    isRefreshing,
+    activeFilter,
+    setActiveFilter,
+    search,
+    setSearch,
+    sort,
+    setSort,
+    page: currentPage,
+    pageSize,
+    setPage,
+    setPageSize,
+    selectedAgreement,
+    setSelectedAgreementId,
+    load,
+    summary,
+    filteredRows,
+    pagedRows,
+    activeFilterChips,
+    hasActiveFilters,
+  } = useRecurringAgreementBrowser();
+  const linkedContactIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          agreements
+            .map((agreement) => agreement.donorId ?? agreement.contactId)
+            .filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
+        ),
+      ),
+    [agreements],
+  );
+  const { candidates: hydratedContacts } = useStagingDonorHydration(linkedContactIds);
+  const contactById = useMemo(() => {
+    const map = new Map<string, (typeof hydratedContacts)[number]>();
+    hydratedContacts.forEach((contact) => {
+      map.set(contact.id, contact);
+    });
+    return map;
+  }, [hydratedContacts]);
+
+  const selectedLinkedContact = useMemo(
+    () =>
+      selectedAgreement
+        ? contactById.get(selectedAgreement.donorId ?? selectedAgreement.contactId ?? '')
+        : undefined,
+    [selectedAgreement, contactById],
+  );
+  const selectedDonorId = selectedAgreement?.donorId ?? selectedAgreement?.contactId ?? null;
+  const selectedDonorHref = selectedDonorId
+    ? `/object/person/${selectedDonorId}`
+    : null;
 
   return (
-    <section className="section-unstyled f-space-y-6">
-      <div className="f-card f-p-6 f-space-y-6">
-        <div className="f-flex f-flex-col lg:f-flex-row f-gap-4 f-justify-between">
-          <div className="f-space-y-1">
-            <p className="f-text-xs f-uppercase f-tracking-[0.08em] f-text-slate-500 f-m-0">
-              Recurring agreements
-            </p>
-            <h2 className="f-text-2xl f-font-semibold f-text-ink f-m-0">Agreement monitor</h2>
-            <p className="small-text">
-              Snapshot of active agreements pulled from Twenty metadata. Use this list to confirm
-              Stripe or GoCardless webhooks are attaching to the right plan.
-            </p>
-          </div>
-          <div className="f-flex f-flex-wrap f-gap-3 f-items-start">
-            <a
-              href="/objects/recurringAgreements"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="f-btn--ghost"
-            >
-              Open in Twenty
-            </a>
-            <button
-              type="button"
-              className="f-btn--secondary"
-              onClick={() => {
-                void load('refresh');
-              }}
-              disabled={isRefreshing || loading}
-            >
-              {isRefreshing ? 'Refreshing…' : 'Refresh'}
-            </button>
-          </div>
-        </div>
-
-        <div className="f-grid f-gap-4 lg:f-grid-cols-2">
-          <div className="f-space-y-3">
-            <h3 className="f-text-base f-font-semibold f-text-ink f-m-0">Agreements overview</h3>
-            <div className="f-flex f-flex-wrap f-gap-2">
-              <span className="f-inline-flex f-items-center f-gap-1.5 f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-sm f-font-medium f-px-3 f-py-1">
-                Total: <strong>{summary.total}</strong>
-              </span>
-              <span className="f-inline-flex f-items-center f-gap-1.5 f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-sm f-font-medium f-px-3 f-py-1">
-                Active: <strong>{summary.active}</strong>
-              </span>
-              <span className="f-inline-flex f-items-center f-gap-1.5 f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-sm f-font-medium f-px-3 f-py-1">
-                Overdue: <strong>{summary.overdue}</strong>
-              </span>
-              <span className="f-inline-flex f-items-center f-gap-1.5 f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-sm f-font-medium f-px-3 f-py-1">
-                Paused/Canceled: <strong>{summary.paused}</strong>
-              </span>
-              <span className="f-inline-flex f-items-center f-gap-1.5 f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-sm f-font-medium f-px-3 f-py-1">
-                Delinquent: <strong>{summary.delinquent}</strong>
-              </span>
+    <section className="section-unstyled f-space-y-4">
+      <SummaryBand>
+        <div className="f-space-y-3">
+          <div className="f-flex f-flex-col lg:f-flex-row lg:f-items-center lg:f-justify-between f-gap-3">
+            <h2 className="f-m-0 f-text-base f-font-semibold f-text-ink">Agreement exceptions</h2>
+            <div className="f-flex f-flex-wrap f-gap-3 f-items-start">
+              <a
+                href="/objects/recurringAgreements"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="f-btn--ghost"
+              >
+                Open in Twenty
+              </a>
+              <button
+                type="button"
+                className="f-btn--secondary"
+                onClick={() => {
+                  void load('refresh');
+                }}
+                disabled={isRefreshing || loading}
+              >
+                {isRefreshing ? 'Refreshing…' : 'Refresh'}
+              </button>
             </div>
           </div>
-          <div className="f-space-y-3">
-            <h3 className="f-text-base f-font-semibold f-text-ink f-m-0">Filter focus</h3>
-            <div className="f-flex f-flex-wrap f-gap-2">
-              <button
-                type="button"
-                className={`f-chip ${activeFilter === 'overdue' ? 'f-border-primary f-bg-primary/10 f-text-primary' : ''}`}
-                onClick={() => handleSelectFilter('overdue')}
-              >
-                Overdue{' '}
-                <span className="f-inline-flex f-items-center f-justify-center f-rounded-full f-bg-slate-200 f-text-ink f-text-xs f-font-semibold f-px-2 f-py-0.5">
-                  {summary.overdue}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={`f-chip ${activeFilter === 'paused' ? 'f-border-primary f-bg-primary/10 f-text-primary' : ''}`}
-                onClick={() => handleSelectFilter('paused')}
-              >
-                Paused/Canceled{' '}
-                <span className="f-inline-flex f-items-center f-justify-center f-rounded-full f-bg-slate-200 f-text-ink f-text-xs f-font-semibold f-px-2 f-py-0.5">
-                  {summary.paused}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={`f-chip ${activeFilter === 'delinquent' ? 'f-border-primary f-bg-primary/10 f-text-primary' : ''}`}
-                onClick={() => handleSelectFilter('delinquent')}
-              >
-                Delinquent{' '}
-                <span className="f-inline-flex f-items-center f-justify-center f-rounded-full f-bg-slate-200 f-text-ink f-text-xs f-font-semibold f-px-2 f-py-0.5">
-                  {summary.delinquent}
-                </span>
-              </button>
-              {activeFilter !== 'all' ? (
-                <button
-                  type="button"
-                  className="f-btn--ghost f-text-sm"
-                  onClick={() => setActiveFilter('all')}
-                >
-                  Show all
-                </button>
-              ) : null}
-            </div>
-          </div>
-        </div>
 
-        {loading ? (
-          <div className="f-state-block">Loading recurring agreements…</div>
-        ) : error ? (
-          <div className="f-alert f-alert--error" role="alert">
-            {error}
+          <div className="f-grid f-grid-cols-2 xl:f-grid-cols-4 f-gap-2">
+            <MetricCard label="Agreements in view" value={filteredRows.length} hint="Current search and filter scope" />
+            <MetricCard
+              label="Overdue"
+              value={summary.overdue}
+              tone={summary.overdue > 0 ? 'warning' : 'default'}
+              hint="Missed expected schedule"
+            />
+            <MetricCard
+              label="Paused/Canceled"
+              value={summary.paused}
+              tone={summary.paused > 0 ? 'warning' : 'default'}
+              hint="Not expected to progress"
+            />
+            <MetricCard
+              label="Delinquent"
+              value={summary.delinquent}
+              tone={summary.delinquent > 0 ? 'danger' : 'success'}
+              hint={summary.delinquent > 0 ? 'Needs intervention' : 'No delinquent agreements'}
+            />
           </div>
-        ) : filteredRows.length === 0 ? (
-          <div className="f-state-block">No recurring agreements found.</div>
-        ) : (
-          <div className="f-overflow-x-auto f-rounded-xl f-border f-border-slate-200 f-bg-white">
-            <table className="f-min-w-full f-text-sm f-text-slate-800">
-              <thead>
-                <tr>
-                  <th className="f-text-left f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500 f-border-b f-border-slate-200 f-py-3 f-px-3">
-                    Agreement ID
-                  </th>
-                  <th className="f-text-left f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500 f-border-b f-border-slate-200 f-py-3 f-px-3">
-                    Donor ID
-                  </th>
-                  <th className="f-text-left f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500 f-border-b f-border-slate-200 f-py-3 f-px-3">
-                    Amount
-                  </th>
-                  <th className="f-text-left f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500 f-border-b f-border-slate-200 f-py-3 f-px-3">
-                    Cadence
-                  </th>
-                  <th className="f-text-left f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500 f-border-b f-border-slate-200 f-py-3 f-px-3">
-                    Next expected
-                  </th>
-                  <th className="f-text-left f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500 f-border-b f-border-slate-200 f-py-3 f-px-3">
-                    Status
-                  </th>
-                  <th className="f-text-left f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500 f-border-b f-border-slate-200 f-py-3 f-px-3">
-                    Provider
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRows.map((agreement) => (
-                  <tr key={agreement.id} className="f-border-b f-border-slate-100">
-                    <td className="f-border-b f-border-slate-100 f-px-3 f-py-4">
-                      <code className="f-inline-flex f-font-mono f-text-xs f-bg-slate-100 f-text-slate-700 f-rounded f-px-2 f-py-0.5">
-                        {agreement.id}
-                      </code>
-                    </td>
-                    <td className="f-border-b f-border-slate-100 f-px-3 f-py-4">
-                      {agreement.contactId ?? '—'}
-                    </td>
-                    <td className="f-border-b f-border-slate-100 f-px-3 f-py-4">
-                      {formatAmount(agreement)}
-                    </td>
-                    <td className="f-border-b f-border-slate-100 f-px-3 f-py-4">
-                      {agreement.cadence ?? '—'}
-                      {agreement.intervalCount && agreement.intervalCount > 1
-                        ? ` · every ${agreement.intervalCount}`
-                        : ''}
-                    </td>
-                    <td className="f-border-b f-border-slate-100 f-px-3 f-py-4">
-                      {formatDate(agreement.nextExpectedAt)}
-                    </td>
-                    <td className="f-border-b f-border-slate-100 f-px-3 f-py-4">
-                      <span className={statusToneClass(agreementStatusTone(agreement))}>
-                        {agreement.status ?? '—'}
-                      </span>
-                    </td>
-                    <td className="f-border-b f-border-slate-100 f-px-3 f-py-4">
-                      {agreement.provider ?? '—'}
-                    </td>
-                  </tr>
+
+          <div className="f-grid f-grid-cols-1 lg:f-grid-cols-[minmax(0,1.4fr)_minmax(180px,0.7fr)_minmax(220px,0.9fr)] f-gap-2">
+            <div className="f-space-y-2">
+              <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                Exception buckets
+              </p>
+              <FilterChipGroup
+                items={[
+                  {
+                    id: 'all',
+                    label: 'All agreements',
+                    count: summary.total,
+                    active: activeFilter === 'all',
+                    onClick: () => setActiveFilter('all'),
+                  },
+                  {
+                    id: 'overdue',
+                    label: 'Overdue',
+                    count: summary.overdue,
+                    active: activeFilter === 'overdue',
+                    onClick: () => setActiveFilter('overdue'),
+                  },
+                  {
+                    id: 'paused',
+                    label: 'Paused/Canceled',
+                    count: summary.paused,
+                    active: activeFilter === 'paused',
+                    onClick: () => setActiveFilter('paused'),
+                  },
+                  {
+                    id: 'delinquent',
+                    label: 'Delinquent',
+                    count: summary.delinquent,
+                    active: activeFilter === 'delinquent',
+                    onClick: () => setActiveFilter('delinquent'),
+                  },
+                ]}
+              />
+            </div>
+
+            <div className="f-field">
+              <label className="f-field-label f-sr-only">Sort</label>
+              <select
+                className="f-input f-h-10"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as AgreementSort)}
+              >
+                {RECURRING_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+            </div>
+
+            <div>
+              <SearchBar
+                label="Search agreements"
+                placeholder="Search by agreement, contact, or provider ref"
+                value={search}
+                onChange={setSearch}
+                compact
+                hideLabel
+              />
+            </div>
           </div>
+
+          <AppliedFilterChips
+            items={activeFilterChips}
+            onClearAll={
+              hasActiveFilters
+                ? () => {
+                    setActiveFilter('all');
+                    setSearch('');
+                    setSort('next-expected-asc');
+                  }
+                : undefined
+            }
+          />
+        </div>
+      </SummaryBand>
+
+      {error ? (
+        <InlineAlert tone="error" role="alert" message={error} />
+      ) : null}
+
+      <DataQueueTable>
+        <thead>
+          <tr>
+            <th className={operationsVisual.table.headerCell}>Agreement</th>
+            <th className={operationsVisual.table.headerCell}>Donor</th>
+            <th className={operationsVisual.table.headerCell}>Amount</th>
+            <th className={operationsVisual.table.headerCell}>Next expected</th>
+            <th className={operationsVisual.table.headerCell}>Health</th>
+            <th className={operationsVisual.table.headerCell}>Provider</th>
+            <th className={`${operationsVisual.table.headerCell} f-text-right`}>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {loading ? (
+            <tr>
+              <td className={operationsVisual.table.dataCell} colSpan={7}>
+                Loading recurring agreements…
+              </td>
+            </tr>
+          ) : error ? (
+            <tr>
+              <td className={operationsVisual.table.dataCell} colSpan={7}>
+                Agreements could not be loaded right now.
+              </td>
+            </tr>
+          ) : pagedRows.length === 0 ? (
+            <tr>
+              <td className={operationsVisual.table.dataCell} colSpan={7}>
+                {hasActiveFilters
+                  ? 'No recurring agreements match the current search and filter combination.'
+                  : 'No recurring agreements found.'}
+              </td>
+            </tr>
+          ) : (
+            pagedRows.map((agreement) => {
+              const health = getAgreementHealth(agreement);
+              const linkedDonorId = agreement.donorId ?? agreement.contactId;
+              const linkedContact = linkedDonorId
+                ? contactById.get(linkedDonorId)
+                : undefined;
+              return (
+                <tr key={agreement.id} className={operationsVisual.table.row}>
+                  <td className={operationsVisual.table.dataCell}>
+                    <div className="f-space-y-1">
+                      <p className="f-m-0 f-font-semibold f-text-ink">{agreement.id}</p>
+                      <p className="f-m-0 f-text-xs f-text-slate-500">
+                        {agreement.cadence ?? 'No cadence'}
+                        {agreement.intervalCount && agreement.intervalCount > 1
+                          ? ` · every ${agreement.intervalCount}`
+                          : ''}
+                      </p>
+                    </div>
+                  </td>
+                  <td className={operationsVisual.table.dataCell}>
+                    {linkedContact ? (
+                      <div className="f-space-y-1">
+                        <p className="f-m-0 f-font-medium f-text-ink">{linkedContact.displayName}</p>
+                        <p className="f-m-0 f-text-xs f-text-slate-500">
+                          {linkedContact.email ?? agreement.donorId ?? agreement.contactId}
+                        </p>
+                      </div>
+                    ) : agreement.donorName || agreement.donorEmail ? (
+                      <div className="f-space-y-1">
+                        <p className="f-m-0 f-font-medium f-text-ink">
+                          {agreement.donorName ?? 'Linked donor'}
+                        </p>
+                        <p className="f-m-0 f-text-xs f-text-slate-500">
+                          {agreement.donorEmail ?? agreement.donorId ?? 'No email on donor'}
+                        </p>
+                      </div>
+                    ) : agreement.contactName || agreement.contactEmail ? (
+                      <div className="f-space-y-1">
+                        <p className="f-m-0 f-font-medium f-text-ink">
+                          {agreement.contactName ?? 'Linked donor'}
+                        </p>
+                        <p className="f-m-0 f-text-xs f-text-slate-500">
+                          {agreement.contactEmail ?? agreement.contactId ?? 'No email on donor'}
+                        </p>
+                      </div>
+                    ) : agreement.donorId || agreement.contactId ? (
+                      <span>Linked donor</span>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className={operationsVisual.table.dataCell}>
+                    <span className="f-font-semibold">{formatAmount(agreement)}</span>
+                  </td>
+                  <td className={operationsVisual.table.dataCell}>{formatDate(agreement.nextExpectedAt)}</td>
+                  <td className={operationsVisual.table.dataCell}>
+                    <div className="f-space-y-1">
+                      <span className={`f-inline-flex f-items-center f-rounded-full f-border f-px-2.5 f-py-1 f-text-[11px] f-font-semibold ${
+                        health.tone === 'danger'
+                          ? 'f-border-rose-200 f-bg-rose-50 f-text-rose-700'
+                          : health.tone === 'warning'
+                            ? 'f-border-amber-200 f-bg-amber-50 f-text-amber-700'
+                            : 'f-border-slate-200 f-bg-slate-100 f-text-slate-700'
+                      }`}>
+                        {health.label}
+                      </span>
+                      <p className="f-m-0 f-text-xs f-text-slate-500">{agreement.status ?? '—'}</p>
+                    </div>
+                  </td>
+                  <td className={operationsVisual.table.dataCell}>{agreement.provider ?? '—'}</td>
+                  <RowActionCell>
+                    <button
+                      type="button"
+                      className="f-btn--secondary"
+                      onClick={() => setSelectedAgreementId(agreement.id)}
+                    >
+                      Review
+                    </button>
+                  </RowActionCell>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </DataQueueTable>
+
+      {!loading && !error ? (
+        <PaginationControls
+          page={currentPage}
+          pageSize={pageSize}
+          totalItems={filteredRows.length}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          itemLabel="agreements"
+        />
+      ) : null}
+
+      <ActionDrawer
+        open={Boolean(selectedAgreement)}
+        onClose={() => setSelectedAgreementId(null)}
+        width="wide"
+        ariaLabel="Recurring agreement review drawer"
+      >
+        {selectedAgreement ? (
+          <>
+            <div className="drawer-header">
+              <div>
+                <p className="f-text-xs f-uppercase f-tracking-[0.08em] f-text-slate-500 f-m-0">
+                  Recurring agreement review
+                </p>
+                <h3 className="f-text-xl f-font-semibold f-text-ink f-m-0">
+                  {selectedAgreement.id}
+                </h3>
+              </div>
+              <button type="button" className="f-btn--ghost" onClick={() => setSelectedAgreementId(null)}>
+                Close
+              </button>
+            </div>
+
+            <DrawerSection title="Health">
+              <InlineAlert
+                tone={toneToAlert(getAgreementHealth(selectedAgreement).tone)}
+                role="status"
+                message={getAgreementHealth(selectedAgreement).detail}
+              />
+            </DrawerSection>
+
+            <DrawerSection title="Overview">
+              <div className="f-grid f-grid-cols-1 sm:f-grid-cols-2 xl:f-grid-cols-4 f-gap-3">
+                <MetricCard label="Amount" value={formatAmount(selectedAgreement)} />
+                <MetricCard label="Status" value={selectedAgreement.status ?? '—'} />
+                <MetricCard label="Next expected" value={formatDate(selectedAgreement.nextExpectedAt)} />
+                <MetricCard
+                  label="Auto-process"
+                  value={selectedAgreement.autoProcessEnabled ? 'Enabled' : 'Disabled'}
+                />
+              </div>
+            </DrawerSection>
+
+            <DrawerSection title="Agreement Context">
+              <dl className="f-grid f-grid-cols-1 sm:f-grid-cols-2 f-gap-3">
+                <div>
+                  <dt className="f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                    Donor
+                  </dt>
+                  <dd className="f-m-0 f-text-sm f-font-medium f-text-ink">
+                    {selectedLinkedContact
+                      ? selectedLinkedContact.displayName
+                      : selectedAgreement.donorName
+                        ? selectedAgreement.donorName
+                      : selectedAgreement.contactName
+                        ? selectedAgreement.contactName
+                      : selectedAgreement.donorId || selectedAgreement.contactId
+                        ? 'Linked donor'
+                        : '—'}
+                  </dd>
+                  {selectedAgreement.donorId ||
+                  selectedAgreement.donorEmail ||
+                  selectedAgreement.contactId ||
+                  selectedAgreement.contactEmail ? (
+                    <p className="f-mt-1 f-mb-0 f-text-xs f-text-slate-500">
+                      {selectedLinkedContact?.email ??
+                        selectedAgreement.donorEmail ??
+                        selectedAgreement.contactEmail ??
+                        'No email on donor'}
+                      {selectedDonorId ? (
+                        <>
+                          {' '}
+                          · ID <code>{selectedDonorId}</code>
+                        </>
+                      ) : null}
+                    </p>
+                  ) : null}
+                  {selectedDonorHref ? (
+                    <div className="f-mt-2">
+                      <a
+                        href={selectedDonorHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="f-btn--secondary"
+                      >
+                        Open donor record
+                      </a>
+                    </div>
+                  ) : null}
+                </div>
+                <div>
+                  <dt className="f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                    Provider
+                  </dt>
+                  <dd className="f-m-0 f-text-sm f-font-medium f-text-ink">
+                    {selectedAgreement.provider ?? '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                    Provider agreement
+                  </dt>
+                  <dd className="f-m-0 f-text-sm f-font-medium f-text-ink">
+                    {selectedAgreement.providerAgreementId ?? '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                    Payment method
+                  </dt>
+                  <dd className="f-m-0 f-text-sm f-font-medium f-text-ink">
+                    {selectedAgreement.providerPaymentMethodId ?? '—'}
+                  </dd>
+                </div>
+              </dl>
+            </DrawerSection>
+
+            <ActionFooter
+              left={
+                <button type="button" className="f-btn--ghost" onClick={() => setSelectedAgreementId(null)}>
+                  Close
+                </button>
+              }
+              right={
+                <div className="f-flex f-items-center f-gap-2">
+                  {selectedDonorHref ? (
+                    <a
+                      href={selectedDonorHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="f-btn--primary"
+                    >
+                      Open donor record
+                    </a>
+                  ) : null}
+                  <a
+                    href={`/object/recurringAgreement/${selectedAgreement.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="f-btn--secondary"
+                  >
+                    Open agreement
+                  </a>
+                </div>
+              }
+            />
+          </>
+        ) : (
+          <EmptyState message="Select an agreement to review." />
         )}
-      </div>
+      </ActionDrawer>
     </section>
   );
 }
