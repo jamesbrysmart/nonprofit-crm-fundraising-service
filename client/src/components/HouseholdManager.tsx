@@ -2,7 +2,6 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   HouseholdMemberRecord,
   HouseholdRecord,
-  MailingAddress,
   PersonDuplicate,
   PersonRecord,
   addHouseholdMember,
@@ -15,68 +14,24 @@ import {
   removeHouseholdMember,
   updateHousehold,
 } from '../api';
-import { ContactSearch } from './ContactSearch';
-
-type AddressFormState = {
-  line1: string;
-  line2: string;
-  city: string;
-  region: string;
-  postalCode: string;
-  country: string;
-  type: string;
-};
-
-const emptyAddressForm: AddressFormState = {
-  line1: '',
-  line2: '',
-  city: '',
-  region: '',
-  postalCode: '',
-  country: '',
-  type: '',
-};
-
-const addressFormFromRecord = (address?: MailingAddress | null): AddressFormState => ({
-  line1: address?.line1 ?? '',
-  line2: address?.line2 ?? '',
-  city: address?.city ?? '',
-  region: address?.region ?? '',
-  postalCode: address?.postalCode ?? '',
-  country: address?.country ?? '',
-  type: address?.type ?? '',
-});
-
-const mailingAddressFromForm = (form: AddressFormState): MailingAddress | null => {
-  const entries = Object.entries(form)
-    .map(([key, value]) => [key, value.trim()] as const)
-    .filter(([, value]) => value.length > 0);
-
-  if (entries.length === 0) {
-    return null;
-  }
-
-  return Object.fromEntries(entries) as MailingAddress;
-};
-
-const formatMemberName = (member: HouseholdMemberRecord): string =>
-  member.fullName ||
-  [member.firstName, member.lastName].filter(Boolean).join(' ').trim() ||
-  member.email ||
-  member.id;
-
-const buildEnvelopeName = (person?: PersonRecord | null): string => {
-  if (!person) {
-    return '';
-  }
-  if (person.fullName) {
-    return person.fullName;
-  }
-  const name = [person.firstName, person.lastName].filter(Boolean).join(' ').trim();
-  return name.length > 0 ? name : '';
-};
+import {
+  HouseholdChooseSection,
+  HouseholdCreateSection,
+  HouseholdModeSelector,
+  HouseholdSearchSection,
+  SelectedHouseholdSection,
+} from './household-manager/HouseholdManagerSections';
+import {
+  AddressFormState,
+  HouseholdMode,
+  addressFormFromRecord,
+  buildEnvelopeName,
+  emptyAddressForm,
+  mailingAddressFromForm,
+} from './household-manager/householdManagerUtils';
 
 export function HouseholdManager(): JSX.Element {
+  const [mode, setMode] = useState<HouseholdMode>('choose');
   const [searchTerm, setSearchTerm] = useState('');
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
@@ -145,6 +100,7 @@ export function HouseholdManager(): JSX.Element {
     async (householdId: string) => {
       setSelectedHouseholdId(householdId);
       setHouseholdLoading(true);
+      setMembersLoading(true);
       setHouseholdError(null);
       setUpdateStatus('idle');
       setUpdateError(null);
@@ -549,525 +505,114 @@ export function HouseholdManager(): JSX.Element {
       .join('\n');
   }, [createAddress]);
 
+  const resetSearchFlow = () => {
+    setSearchTerm('');
+    setHouseholds([]);
+    setListError(null);
+    setSelectedHouseholdId(null);
+    setSelectedHousehold(null);
+    setHouseholdError(null);
+    setHouseholdLoading(false);
+    setMembers([]);
+    setMembersLoading(false);
+    setMemberActionError(null);
+    setUpdateStatus('idle');
+    setUpdateError(null);
+    setAddMemberContact(null);
+    setAddMemberPerson(null);
+    setAddMakePrimary(false);
+    setAddStatus('idle');
+    setAddError(null);
+    setMode('choose');
+  };
+
   return (
-    <div className="household-manager">
-      <section>
-        <h2>Find an existing household</h2>
-        <form onSubmit={handleHouseholdSearch} className="horizontal-form">
-          <label>
-            Search
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Household name"
-            />
-          </label>
-          <button type="submit" disabled={listLoading}>
-            {listLoading ? 'Searching…' : 'Search'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchTerm('');
-              setHouseholds([]);
-              setListError(null);
-              setSelectedHouseholdId(null);
-              setSelectedHousehold(null);
-              setMembers([]);
-            }}
-            disabled={listLoading || searchTerm.trim().length === 0}
-          >
-            Reset
-          </button>
-        </form>
-        {listError ? <p className="error-text">{listError}</p> : null}
-        <ul className="card-list">
-          {households.map((household) => (
-            <li key={household.id}>
-              <button
-                type="button"
-                className="card-button"
-                onClick={() => void loadHouseholdDetails(household.id)}
-              >
-                <strong>{household.name ?? 'Untitled household'}</strong>
-                {household.mailingAddress?.line1 ? (
-                  <span className="muted-text">{household.mailingAddress.line1}</span>
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+    <div className="f-space-y-5">
+      <HouseholdModeSelector
+        mode={mode}
+        selectedHousehold={selectedHousehold}
+        pendingMemberCount={pendingMembers.length}
+        onSelectMode={setMode}
+        onReset={resetSearchFlow}
+      />
 
       {selectedHousehold ? (
-        <section>
-          <h2>Household details</h2>
-          {householdLoading ? <p>Loading household…</p> : null}
-          {householdError ? <p className="error-text">{householdError}</p> : null}
-          <p>
-            <strong>Name:</strong> {selectedHousehold.name}
-            {selectedHousehold.primaryContactId ? (
-              <>
-                {' '}
-                · <strong>Primary contact:</strong> {selectedHousehold.primaryContactId}
-              </>
-            ) : null}
-          </p>
-
-          <form onSubmit={handleUpdateHousehold} className="stacked-form">
-            <fieldset>
-              <legend>Shared salutations &amp; address</legend>
-              <label>
-                Envelope name
-                <input
-                  type="text"
-                  value={editEnvelopeName}
-                  onChange={(event) => setEditEnvelopeName(event.target.value)}
-                />
-              </label>
-              <label>
-                Salutation (formal)
-                <input
-                  type="text"
-                  value={editSalutationFormal}
-                  onChange={(event) => setEditSalutationFormal(event.target.value)}
-                />
-              </label>
-              <label>
-                Salutation (informal)
-                <input
-                  type="text"
-                  value={editSalutationInformal}
-                  onChange={(event) => setEditSalutationInformal(event.target.value)}
-                />
-              </label>
-              <label>
-                Address line 1
-                <input
-                  type="text"
-                  value={editAddress.line1}
-                  onChange={(event) =>
-                    setEditAddress((current) => ({ ...current, line1: event.target.value }))
-                  }
-                />
-              </label>
-              <label>
-                Address line 2
-                <input
-                  type="text"
-                  value={editAddress.line2}
-                  onChange={(event) =>
-                    setEditAddress((current) => ({ ...current, line2: event.target.value }))
-                  }
-                />
-              </label>
-              <label>
-                City
-                <input
-                  type="text"
-                  value={editAddress.city}
-                  onChange={(event) =>
-                    setEditAddress((current) => ({ ...current, city: event.target.value }))
-                  }
-                />
-              </label>
-              <label>
-                Region / County
-                <input
-                  type="text"
-                  value={editAddress.region}
-                  onChange={(event) =>
-                    setEditAddress((current) => ({ ...current, region: event.target.value }))
-                  }
-                />
-              </label>
-              <label>
-                Postal code
-                <input
-                  type="text"
-                  value={editAddress.postalCode}
-                  onChange={(event) =>
-                    setEditAddress((current) => ({
-                      ...current,
-                      postalCode: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                Country
-                <input
-                  type="text"
-                  value={editAddress.country}
-                  onChange={(event) =>
-                    setEditAddress((current) => ({ ...current, country: event.target.value }))
-                  }
-                />
-              </label>
-              <label>
-                Address type
-                <input
-                  type="text"
-                  value={editAddress.type}
-                  onChange={(event) =>
-                    setEditAddress((current) => ({ ...current, type: event.target.value }))
-                  }
-                  placeholder="e.g. home, mailing"
-                />
-              </label>
-            </fieldset>
-            <button type="submit" disabled={updateStatus === 'saving'}>
-              {updateStatus === 'saving' ? 'Saving…' : 'Save household'}
-            </button>
-            {updateStatus === 'success' ? (
-              <p className="success-text">Household updated.</p>
-            ) : null}
-            {updateStatus === 'error' && updateError ? (
-              <p className="error-text">{updateError}</p>
-            ) : null}
-          </form>
-
-          <section>
-            <h3>Members</h3>
-            {memberActionError ? <p className="error-text">{memberActionError}</p> : null}
-            {membersLoading ? <p>Loading members…</p> : null}
-            <div className="pending-members">
-              <table className="pending-members__table">
-                <thead>
-                  <tr>
-                    <th>Primary</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Address</th>
-                    <th>Current household</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.map((member) => (
-                    <tr key={member.id}>
-                      <td>
-                        <span>
-                          {selectedHousehold?.primaryContactId === member.id ? 'Primary' : '—'}
-                        </span>
-                      </td>
-                      <td>{formatMemberName(member)}</td>
-                      <td>{member.email ?? '—'}</td>
-                      <td>
-                        {member.mailingAddress?.line1 ? (
-                          <>
-                            {member.mailingAddress.line1}
-                            {member.mailingAddress.city ? `, ${member.mailingAddress.city}` : ''}
-                          </>
-                        ) : (
-                          <span className="muted-text">No address</span>
-                        )}
-                      </td>
-                      <td>{member.householdId ?? <span className="muted-text">None</span>}</td>
-                      <td>
-                        <div className="pending-members__actions">
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() => void handleCopyAddress(member.id)}
-                            disabled={!selectedHousehold?.mailingAddress}
-                          >
-                            Copy household address
-                          </button>
-                          <button
-                            type="button"
-                            className="link-button"
-                            onClick={() => void handleRemoveMember(member.id)}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <form onSubmit={handleAddMember} className="pending-members pending-members--form">
-              <ContactSearch
-                label="Add existing contact"
-                selectedContact={addMemberContact}
-                onSelect={setAddMemberContact}
-                helperText="Search by name (add email for better matching)."
-              />
-              {addMemberPerson?.householdId ? (
-                <p className="warning-text">
-                  This contact already belongs to household{' '}
-                  <strong>{addMemberPerson.householdId}</strong>. Adding them here will move them.
-                </p>
-              ) : null}
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={addMakePrimary}
-                  onChange={(event) => setAddMakePrimary(event.target.checked)}
-                />
-                Make primary contact
-              </label>
-              <button type="submit" className="primary-button" disabled={addStatus === 'saving'}>
-                {addStatus === 'saving' ? 'Adding…' : 'Add to household'}
-              </button>
-              {addError ? <p className="error-text">{addError}</p> : null}
-            </form>
-          </section>
-        </section>
+        <SelectedHouseholdSection
+          selectedHousehold={selectedHousehold}
+          householdLoading={householdLoading}
+          householdError={householdError}
+          memberActionError={memberActionError}
+          members={members}
+          membersLoading={membersLoading}
+          editEnvelopeName={editEnvelopeName}
+          editSalutationFormal={editSalutationFormal}
+          editSalutationInformal={editSalutationInformal}
+          editAddress={editAddress}
+          updateStatus={updateStatus}
+          updateError={updateError}
+          addMemberContact={addMemberContact}
+          addMemberPerson={addMemberPerson}
+          addMakePrimary={addMakePrimary}
+          addStatus={addStatus}
+          addError={addError}
+          onEditEnvelopeName={setEditEnvelopeName}
+          onEditSalutationFormal={setEditSalutationFormal}
+          onEditSalutationInformal={setEditSalutationInformal}
+          onEditAddress={setEditAddress}
+          onUpdateHousehold={handleUpdateHousehold}
+          onCopyAddress={handleCopyAddress}
+          onRemoveMember={handleRemoveMember}
+          onSelectAddMember={setAddMemberContact}
+          onAddMakePrimary={setAddMakePrimary}
+          onAddMember={handleAddMember}
+        />
       ) : null}
 
-      <section>
-        <h2>Create new household</h2>
-        <form onSubmit={handleCreateHousehold} className="stacked-form">
-          <label>
-            Household name
-            <input
-              type="text"
-              value={createName}
-              onChange={(event) => setCreateName(event.target.value)}
-              placeholder="e.g. Smith Household"
-              required
-            />
-          </label>
-          <ContactSearch
-            label="Add household member"
-            selectedContact={null}
-            onSelect={handleQueueMember}
-            helperText="Search for each existing contact you want to include."
-          />
-          {pendingMembers.length > 0 ? (
-            <div className="pending-members">
-              <div className="pending-members__header">
-                <h3>Pending members</h3>
-                <p className="small-text">Select the primary contact before creating the household.</p>
-              </div>
-              <table className="pending-members__table">
-                <thead>
-                  <tr>
-                    <th>Primary</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Address</th>
-                    <th>Current household</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingMembers.map((member) => (
-                    <tr key={member.id}>
-                      <td>
-                        <label className="radio">
-                          <input
-                            type="radio"
-                            name="pendingPrimary"
-                            checked={primaryPendingId === member.id}
-                            onChange={() => setPrimaryPendingId(member.id)}
-                          />
-                          <span className="sr-only">Primary</span>
-                        </label>
-                      </td>
-                      <td>{member.fullName ?? formatMemberName(member)}</td>
-                    <td>{member.email ?? '—'}</td>
-                    <td>
-                      {member.mailingAddress?.line1 ? (
-                        <>
-                          {member.mailingAddress.line1}
-                          {member.mailingAddress.city ? `, ${member.mailingAddress.city}` : ''}
-                          {member.mailingAddress.postalCode
-                            ? ` ${member.mailingAddress.postalCode}`
-                            : ''}
-                        </>
-                      ) : (
-                        <span className="muted-text">No address</span>
-                      )}
-                    </td>
-                      <td>
-                        {member.householdId ? (
-                          <span className="warning-text">{member.householdId} (will move)</span>
-                        ) : (
-                          <span className="muted-text">None</span>
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="link-button"
-                          onClick={() => handleRemovePendingMember(member.id)}
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="small-text">No pending members yet. Add at least one contact.</p>
-          )}
-          {duplicateHouseholds.length > 0 ? (
-            <div className="duplicate-warning">
-              <p>
-                <strong>These contacts already belong to a household:</strong>
-              </p>
-              {duplicateHouseholds.map((household) => (
-                <div key={household.id} className="duplicate-warning__item">
-                  <div className="duplicate-warning__header">
-                    <span>{household.name}</span>
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => {
-                        setSearchTerm(household.name ?? '');
-                        setHouseholds([]);
-                        void loadHouseholdDetails(household.id);
-                      }}
-                    >
-                      Open household
-                    </button>
-                  </div>
-                  {household.mailingAddress?.line1 ? (
-                    <p className="small-text">
-                      {household.mailingAddress.line1}
-                      {household.mailingAddress.city ? `, ${household.mailingAddress.city}` : ''}
-                      {household.mailingAddress.postalCode
-                        ? ` ${household.mailingAddress.postalCode}`
-                        : ''}
-                    </p>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <label>
-            Envelope name
-            <input
-              type="text"
-              value={createEnvelopeName}
-              onChange={(event) => setCreateEnvelopeName(event.target.value)}
-            />
-          </label>
-          <label>
-            Salutation (formal)
-            <input
-              type="text"
-              value={createSalutationFormal}
-              onChange={(event) => setCreateSalutationFormal(event.target.value)}
-            />
-          </label>
-          <label>
-            Salutation (informal)
-            <input
-              type="text"
-              value={createSalutationInformal}
-              onChange={(event) => setCreateSalutationInformal(event.target.value)}
-            />
-          </label>
+      {mode === 'choose' && !selectedHousehold ? <HouseholdChooseSection /> : null}
 
-          <fieldset>
-            <legend>Household address (optional)</legend>
-            <button
-              type="button"
-              className="address-copy-btn"
-              onClick={() => void handleCopyAddressFromPrimary()}
-              disabled={!primaryPendingId || createStatus === 'saving'}
-            >
-              Copy from primary member
-            </button>
-            <label>
-              Address line 1
-              <input
-                type="text"
-                value={createAddress.line1}
-                onChange={(event) =>
-                  setCreateAddress((current) => ({ ...current, line1: event.target.value }))
-                }
-              />
-            </label>
-            <label>
-              Address line 2
-              <input
-                type="text"
-                value={createAddress.line2}
-                onChange={(event) =>
-                  setCreateAddress((current) => ({ ...current, line2: event.target.value }))
-                }
-              />
-            </label>
-            <label>
-              City
-              <input
-                type="text"
-                value={createAddress.city}
-                onChange={(event) =>
-                  setCreateAddress((current) => ({ ...current, city: event.target.value }))
-                }
-              />
-            </label>
-            <label>
-              Region / County
-              <input
-                type="text"
-                value={createAddress.region}
-                onChange={(event) =>
-                  setCreateAddress((current) => ({ ...current, region: event.target.value }))
-                }
-              />
-            </label>
-            <label>
-              Postal code
-              <input
-                type="text"
-                value={createAddress.postalCode}
-                onChange={(event) =>
-                  setCreateAddress((current) => ({
-                    ...current,
-                    postalCode: event.target.value,
-                  }))
-                }
-              />
-            </label>
-            <label>
-              Country
-              <input
-                type="text"
-                value={createAddress.country}
-                onChange={(event) =>
-                  setCreateAddress((current) => ({ ...current, country: event.target.value }))
-                }
-              />
-            </label>
-            <label>
-              Address type
-              <input
-                type="text"
-                value={createAddress.type}
-                onChange={(event) =>
-                  setCreateAddress((current) => ({ ...current, type: event.target.value }))
-                }
-                placeholder="e.g. home, mailing"
-              />
-            </label>
-            {createMailingAddressPreview ? (
-              <pre className="address-preview">{createMailingAddressPreview}</pre>
-            ) : null}
-          </fieldset>
+      {mode === 'search' ? (
+        <HouseholdSearchSection
+          searchTerm={searchTerm}
+          listLoading={listLoading}
+          listError={listError}
+          households={households}
+          onSearchTermChange={setSearchTerm}
+          onSearch={handleHouseholdSearch}
+          onReset={resetSearchFlow}
+          onOpenHousehold={loadHouseholdDetails}
+        />
+      ) : null}
 
-          <button type="submit" disabled={createStatus === 'saving'}>
-            {createStatus === 'saving' ? 'Creating…' : 'Create household'}
-          </button>
-          {createStatus === 'success' ? (
-            <p className="success-text">Household created.</p>
-          ) : null}
-          {createStatus === 'error' && createError ? (
-            <p className="error-text">{createError}</p>
-          ) : null}
-        </form>
-      </section>
+      {mode === 'create' ? (
+        <HouseholdCreateSection
+          createName={createName}
+          createEnvelopeName={createEnvelopeName}
+          createSalutationFormal={createSalutationFormal}
+          createSalutationInformal={createSalutationInformal}
+          createAddress={createAddress}
+          pendingMembers={pendingMembers}
+          primaryPendingId={primaryPendingId}
+          createStatus={createStatus}
+          createError={createError}
+          duplicateHouseholds={duplicateHouseholds}
+          createMailingAddressPreview={createMailingAddressPreview}
+          onCreateNameChange={setCreateName}
+          onCreateEnvelopeNameChange={setCreateEnvelopeName}
+          onCreateSalutationFormalChange={setCreateSalutationFormal}
+          onCreateSalutationInformalChange={setCreateSalutationInformal}
+          onCreateAddressChange={setCreateAddress}
+          onQueueMember={handleQueueMember}
+          onSelectPrimaryPending={setPrimaryPendingId}
+          onRemovePendingMember={handleRemovePendingMember}
+          onOpenDuplicateHousehold={async (household) => {
+            setMode('search');
+            setSearchTerm(household.name ?? '');
+            await loadHouseholdDetails(household.id);
+          }}
+          onCopyAddressFromPrimary={handleCopyAddressFromPrimary}
+          onCreateHousehold={handleCreateHousehold}
+        />
+      ) : null}
     </div>
   );
 }
