@@ -1,66 +1,39 @@
 import { useState } from 'react';
-import { ManualGiftEntry } from './components/ManualGiftEntry';
+import { DailyPrioritiesDrawer } from './components/assistant/DailyPrioritiesDrawer';
 import { StagingQueue } from './components/gift-staging/StagingQueue';
 import { RecurringAgreementList } from './components/RecurringAgreementList';
 import { AppealsView } from './components/AppealsView';
 import { HouseholdManager } from './components/HouseholdManager';
 import { ManualGiftEntryDrawer } from './components/manual-entry/ManualGiftEntryDrawer';
+import { ActionDrawer } from './components/operations-shell/ActionDrawer';
 import { ReconciliationView } from './components/reconciliation/ReconciliationView';
 
-type ViewMode = 'manual' | 'queue' | 'agreements' | 'appeals' | 'households' | 'reconciliation';
+type ViewMode =
+  | 'queue'
+  | 'agreements'
+  | 'appeals'
+  | 'reconciliation';
 
 type ViewConfig = {
   label: string;
-  description: string;
-  group: 'Operations' | 'Data hygiene & records';
-  badge?: string;
 };
 
 const VIEW_CONFIG: Record<ViewMode, ViewConfig> = {
   queue: {
-    label: 'Staging queue',
-    description: 'Review staged gifts, resolve duplicates, and process records when ready.',
-    group: 'Operations',
-    badge: 'Priority',
-  },
-  manual: {
-    label: 'Manual gift entry',
-    description: 'Log cheques, phone donations, and corrections straight into staging.',
-    group: 'Operations',
+    label: 'Gift processing',
   },
   agreements: {
-    label: 'Recurring agreements',
-    description: 'Monitor Stripe/GoCardless plans and triage overdue or paused agreements.',
-    group: 'Data hygiene & records',
+    label: 'Recurring donations',
   },
   appeals: {
     label: 'Appeals',
-    description: 'Manage simple appeal metadata, targets, and solicitation snapshots.',
-    group: 'Data hygiene & records',
-  },
-  households: {
-    label: 'Households',
-    description: 'Pilot tooling to group supporters and manage shared mailing details.',
-    group: 'Data hygiene & records',
   },
   reconciliation: {
     label: 'Reconciliation',
-    description: 'Review payouts, match gifts, and resolve variances before finance closes.',
-    group: 'Operations',
-    badge: 'New',
   },
 };
 
-const NAV_GROUPS: Array<{ label: string; items: ViewMode[] }> = [
-  {
-    label: 'Operations',
-    items: ['queue', 'manual', 'reconciliation'],
-  },
-  {
-    label: 'Data hygiene & records',
-    items: ['agreements', 'appeals', 'households'],
-  },
-];
+const PRIMARY_VIEWS: ViewMode[] = ['queue', 'agreements', 'appeals', 'reconciliation'];
 
 const classNames = (...classes: Array<string | false | undefined>): string =>
   classes.filter(Boolean).join(' ');
@@ -68,19 +41,13 @@ const classNames = (...classes: Array<string | false | undefined>): string =>
 export function App(): JSX.Element {
   const [view, setView] = useState<ViewMode>('queue');
   const [isManualEntryOpen, setIsManualEntryOpen] = useState(false);
+  const [isHouseholdsOpen, setIsHouseholdsOpen] = useState(false);
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const activeConfig = VIEW_CONFIG[view];
 
   const renderMainContent = () => {
     if (view === 'queue') {
       return <StagingQueue />;
-    }
-
-    if (view === 'manual') {
-      return (
-        <section className="f-card f-p-6">
-          <ManualGiftEntry />
-        </section>
-      );
     }
 
     if (view === 'agreements') {
@@ -95,91 +62,92 @@ export function App(): JSX.Element {
       return <ReconciliationView />;
     }
 
-    return <HouseholdManager />;
+    return null;
   };
 
   return (
     <div className="f-flex f-min-h-screen f-bg-canvas f-text-ink f-antialiased lg:f-flex-row f-flex-col">
       <aside
-        className="f-w-full lg:f-w-80 f-bg-ink f-text-slate-100 f-px-7 f-py-10 f-flex f-flex-col f-gap-10 f-border-b f-border-white/10 lg:f-border-b-0"
+        className="f-w-full lg:f-w-56 f-bg-white/90 f-backdrop-blur f-border-b f-border-slate-200 lg:f-border-b-0 lg:f-border-r f-flex f-flex-col f-gap-5 f-px-4 f-py-4 lg:f-px-4 lg:f-py-5"
         aria-label="Fundraising admin navigation"
       >
-        <div className="f-flex f-flex-col f-gap-2">
-          <p className="f-text-xs f-uppercase f-tracking-[0.08em] f-text-slate-400 f-m-0">
-            Managed extension
-          </p>
-          <h1 className="f-text-2xl f-font-semibold f-text-white f-m-0">Fundraising admin</h1>
-          <p className="f-text-sm f-text-slate-200 f-m-0">
-            Keep staged gifts moving while staying close to manual entry and supporting data.
-          </p>
-        </div>
+        <div className="f-space-y-5">
+          <div className="f-flex f-items-center f-gap-3">
+            <div className="f-inline-flex f-h-9 f-w-9 f-items-center f-justify-center f-rounded-xl f-border f-border-slate-200 f-bg-slate-50 f-text-sm f-font-semibold f-text-ink">
+              FR
+            </div>
+            <div>
+              <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                Workspace
+              </p>
+              <h1 className="f-m-0 f-text-base f-font-semibold f-text-ink">Fundraising</h1>
+            </div>
+          </div>
 
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label} className="f-flex f-flex-col f-gap-4">
-            <p className="f-text-xs f-uppercase f-tracking-[0.08em] f-text-slate-400 f-m-0">
-              {group.label}
+          <div className="f-space-y-2">
+            <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+              Workflows
             </p>
-            <ul className="f-list-none f-m-0 f-p-0 f-flex f-flex-col f-gap-2.5">
-              {group.items.map((item) => {
+            <nav className="f-flex f-flex-col f-gap-1.5" aria-label="Fundraising workspace modes">
+              {PRIMARY_VIEWS.map((item) => {
                 const detail = VIEW_CONFIG[item];
                 const isActive = view === item;
+
                 return (
-                  <li key={item}>
-                    <button
-                      type="button"
-                      className={classNames(
-                        'f-w-full f-text-left f-border f-border-white/10 f-rounded-xl f-bg-white/5 f-text-slate-100 f-px-4 f-py-3 f-transition f-duration-150 f-cursor-pointer hover:f-border-white/30 hover:f-bg-white/10',
-                        isActive && 'f-border-cyan-200 f-bg-cyan-50/10',
-                      )}
-                      onClick={() => setView(item)}
-                      aria-current={isActive ? 'page' : undefined}
-                    >
-                      <span className="f-flex f-items-center f-justify-between f-font-semibold">
-                        {detail.label}
-                        {detail.badge ? (
-                          <span className="f-badge f-bg-white/10 f-text-white" aria-label={`${detail.badge} focus`}>
-                            {detail.badge}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="f-block f-mt-1 f-text-xs f-text-slate-300">
-                        {detail.description}
-                      </span>
-                    </button>
-                  </li>
+                  <button
+                    key={item}
+                    type="button"
+                    className={classNames(
+                      'f-flex f-items-center f-justify-between f-gap-3 f-rounded-xl f-border f-px-3 f-py-2.5 f-text-left f-text-sm f-font-medium f-transition',
+                      isActive
+                        ? 'f-border-primary/30 f-bg-primary/10 f-text-primary'
+                        : 'f-border-transparent f-bg-transparent f-text-slate-600 hover:f-border-slate-200 hover:f-bg-slate-50 hover:f-text-ink',
+                    )}
+                    onClick={() => setView(item)}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    <span>{detail.label}</span>
+                    {isActive ? (
+                      <span className="f-h-2 f-w-2 f-rounded-full f-bg-primary" aria-hidden="true" />
+                    ) : null}
+                  </button>
                 );
               })}
-            </ul>
+            </nav>
           </div>
-        ))}
-      </aside>
 
-      <main className="f-flex f-flex-col f-flex-1 f-bg-canvas">
-        <header className="f-border-b f-border-slate-200 f-px-6 lg:f-px-10 f-py-6 lg:f-py-8">
-          <p className="f-text-xs f-uppercase f-tracking-[0.08em] f-text-slate-500 f-m-0">
-            {activeConfig.group}
-          </p>
-          <div className="f-flex f-items-center f-gap-2 f-flex-wrap">
-            <h2 className="f-text-2xl f-font-semibold f-text-ink f-m-0">{activeConfig.label}</h2>
-            {activeConfig.badge ? (
-              <span className="f-badge f-bg-primary f-text-white">{activeConfig.badge}</span>
-            ) : null}
-          </div>
-          <div className="f-flex f-flex-col lg:f-flex-row f-items-start lg:f-items-center f-justify-between f-gap-4 f-mt-2">
-            <p className="small-text f-m-0">{activeConfig.description}</p>
-            {view === 'queue' ? (
+          <div className="f-space-y-2 f-border-t f-border-slate-200 f-pt-4">
+            <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+              Utilities
+            </p>
+            <div className="f-flex f-flex-col f-gap-2">
               <button
                 type="button"
-                className="f-btn--primary"
+                className="f-btn--ghost f-justify-start"
+                onClick={() => setIsAssistantOpen(true)}
+              >
+                Ask AI
+              </button>
+              <button
+                type="button"
+                className="f-btn--secondary f-justify-start"
                 onClick={() => setIsManualEntryOpen(true)}
               >
                 Log manual gift
               </button>
-            ) : null}
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main className="f-flex f-flex-col f-flex-1 f-bg-canvas">
+        <header className="f-border-b f-border-slate-200 f-bg-white/80 f-backdrop-blur">
+          <div className="f-flex f-items-center f-justify-between f-gap-3 f-px-5 f-py-3 lg:f-px-8">
+            <h2 className="f-m-0 f-text-lg f-font-semibold f-text-ink">{activeConfig.label}</h2>
           </div>
         </header>
 
-        <div className="f-flex-1 f-px-6 lg:f-px-10 f-py-6 lg:f-py-8 f-overflow-y-auto f-space-y-6">
+        <div className="f-flex-1 f-overflow-y-auto f-px-5 f-py-4 lg:f-px-8 lg:f-py-5">
           {renderMainContent()}
         </div>
       </main>
@@ -189,7 +157,46 @@ export function App(): JSX.Element {
         onClose={() => {
           setIsManualEntryOpen(false);
         }}
+        onOpenHouseholds={() => {
+          setIsHouseholdsOpen(true);
+        }}
       />
+      <DailyPrioritiesDrawer
+        open={isAssistantOpen}
+        onClose={() => {
+          setIsAssistantOpen(false);
+        }}
+        onSelectView={(nextView) => {
+          setView(nextView);
+        }}
+      />
+      <ActionDrawer
+        open={isHouseholdsOpen}
+        onClose={() => {
+          setIsHouseholdsOpen(false);
+        }}
+        width="wide"
+        ariaLabel="Households drawer"
+      >
+        <div className="drawer-header">
+          <div>
+            <p className="f-text-xs f-uppercase f-tracking-[0.08em] f-text-slate-500 f-m-0">
+              Supporting records
+            </p>
+            <h3 className="f-text-xl f-font-semibold f-text-ink f-m-0">Households</h3>
+            <p className="small-text f-mt-2 f-mb-0">
+              Manage shared mailing details and household membership without leaving the fundraising workspace.
+            </p>
+          </div>
+          <button type="button" className="f-btn--ghost" onClick={() => setIsHouseholdsOpen(false)}>
+            Close
+          </button>
+        </div>
+
+        <div className="f-overflow-y-auto f-pr-1">
+          <HouseholdManager />
+        </div>
+      </ActionDrawer>
     </div>
   );
 }
