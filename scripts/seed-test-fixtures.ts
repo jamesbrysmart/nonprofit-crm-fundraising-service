@@ -65,6 +65,7 @@ async function main(): Promise<void> {
       twentyApiService,
       runId,
     );
+    const demoContext = await ensureDemoFundraisingContext(twentyApiService, runId);
 
     const pendingReview = await seedManualStaging({
       label: 'pending-review',
@@ -81,6 +82,8 @@ async function main(): Promise<void> {
       notes: 'Seeded test fixture (pending review)',
       giftIntent: 'standard',
       opportunityId,
+      fundId: demoContext.fundId,
+      appealId: demoContext.appealId,
       isInKind: false,
     });
     stagingSummaries.push({
@@ -110,6 +113,8 @@ async function main(): Promise<void> {
       notes: 'Seeded test fixture (ready for process)',
       giftIntent: 'standard',
       opportunityId,
+      fundId: demoContext.fundId,
+      appealId: demoContext.appealId,
     });
     stagingSummaries.push({
       id: readyForProcess.entity.id,
@@ -168,6 +173,8 @@ async function main(): Promise<void> {
       giftIntent: companyId ? 'grant' : 'standard',
       opportunityId,
       notes: `High-value grant staged gift (${companyName ?? 'company'})`,
+      fundId: demoContext.fundId,
+      appealId: demoContext.appealId,
       statuses: {
         processingStatus: 'ready_for_process',
         validationStatus: 'passed',
@@ -238,6 +245,8 @@ async function main(): Promise<void> {
       },
       notes: 'Seeded recurring webhook fixture',
       giftIntent: 'standard',
+      fundId: demoContext.fundId,
+      appealId: demoContext.appealId,
     });
     stagingSummaries.push({
       id: recurringRow.entity.id,
@@ -292,6 +301,8 @@ async function main(): Promise<void> {
         lastName: `Donor${runId}`,
         email: `seeded.donor+${runId}@example.org`,
       },
+      fundId: demoContext.fundId,
+      appealId: demoContext.appealId,
       notes: 'Seeded processed gift for manual verification',
     });
 
@@ -402,6 +413,8 @@ async function seedManualStaging(options: {
   statuses?: GiftStagingStatusUpdate;
   notes?: string;
   recurringAgreementId?: string;
+  fundId?: string;
+  appealId?: string;
   providerMetadata?: {
     provider?: string;
     providerPaymentId?: string;
@@ -431,6 +444,8 @@ async function seedManualStaging(options: {
     statuses,
     notes,
     recurringAgreementId,
+    fundId,
+    appealId,
     providerMetadata = {},
     giftIntent,
     opportunityId,
@@ -461,6 +476,8 @@ async function seedManualStaging(options: {
     notes,
     intakeSource: providerMetadata.intakeSource ?? 'manual_ui',
     recurringAgreementId,
+    fundId,
+    appealId,
     provider: providerMetadata.provider,
     providerPaymentId: providerMetadata.providerPaymentId,
     expectedAt: providerMetadata.expectedAt,
@@ -630,6 +647,56 @@ async function seedGiftPayout(args: {
   } catch (error) {
     console.warn('⚠️ Failed to seed gift payout:', error);
     return undefined;
+  }
+}
+
+async function ensureDemoFundraisingContext(
+  twentyApiService: TwentyApiService,
+  runId: string,
+): Promise<{ fundId?: string; appealId?: string }> {
+  try {
+    const fundResponse = (await twentyApiService.request(
+      'POST',
+      '/funds',
+      {
+        name: 'Clean Rivers Fund',
+        code: `CRF-${runId.toUpperCase()}`,
+        description: 'Restricted designation for river and waterway protection work.',
+        isActive: true,
+      },
+      'SeedDemoFund',
+    )) as Record<string, unknown>;
+
+    const fundId = extractFirstId(fundResponse);
+
+    const appealResponse = (await twentyApiService.request(
+      'POST',
+      '/appeals',
+      {
+        name: 'End Sewage Pollution',
+        appealType: 'mixed',
+        description:
+          'Demo appeal focused on river health campaigning and restricted fundraising.',
+        defaultFundId: fundId,
+      },
+      'SeedDemoAppeal',
+    )) as Record<string, unknown>;
+
+    const appealId = extractFirstId(appealResponse);
+
+    if (fundId || appealId) {
+      console.log(
+        `Demo fundraising context created (fund=${fundId ?? '—'}, appeal=${appealId ?? '—'})`,
+      );
+    }
+
+    return { fundId, appealId };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `Unable to seed demo fund/appeal context (${message}). Continuing without demo attribution.`,
+    );
+    return {};
   }
 }
 

@@ -416,6 +416,32 @@ async function main() {
     process.exit(1);
   }
 
+  console.log('--- Setting up Fund Object ---');
+  const fundObjectId = await ensureObject({
+    nameSingular: 'fund',
+    namePlural: 'funds',
+    labelSingular: 'Fund',
+    labelPlural: 'Funds',
+    icon: 'IconCoinPound',
+    description:
+      'A restricted or unrestricted designation used to classify fundraising gifts.',
+  });
+
+  const fundFields = [
+    { name: 'code', label: 'Code', type: 'TEXT' },
+    { name: 'description', label: 'Description', type: 'TEXT' },
+    { name: 'isActive', label: 'Is Active', type: 'BOOLEAN' },
+  ];
+
+  for (const field of fundFields) {
+    await createField({
+      objectMetadataId: fundObjectId,
+      name: field.name,
+      label: field.label,
+      type: field.type,
+    });
+  }
+
   console.log('--- Setting up Appeal Object ---');
   const appealObjectId = await ensureObject({
     nameSingular: 'appeal',
@@ -831,6 +857,18 @@ async function main() {
     'NOTE: GraphQL helper provisions relation fields for core fundraising links.',
   );
   await ensureRelationField({
+    name: 'defaultFund',
+    label: 'Default Fund',
+    objectMetadataId: appealObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: fundObjectId,
+      targetFieldLabel: 'Appeals',
+      targetFieldIcon: 'IconSpeakerphone',
+    },
+  });
+
+  await ensureRelationField({
     name: 'giftPayout',
     label: 'Gift Payout',
     objectMetadataId: giftObjectId,
@@ -873,6 +911,18 @@ async function main() {
     relationCreationPayload: {
       type: 'MANY_TO_ONE',
       targetObjectMetadataId: opportunityObjectId,
+      targetFieldLabel: 'Gifts',
+      targetFieldIcon: 'IconGift',
+    },
+  });
+
+  await ensureRelationField({
+    name: 'fund',
+    label: 'Fund',
+    objectMetadataId: giftObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: fundObjectId,
       targetFieldLabel: 'Gifts',
       targetFieldIcon: 'IconGift',
     },
@@ -957,6 +1007,18 @@ async function main() {
     relationCreationPayload: {
       type: 'MANY_TO_ONE',
       targetObjectMetadataId: opportunityObjectId,
+      targetFieldLabel: 'Gift Staging Rows',
+      targetFieldIcon: 'IconInbox',
+    },
+  });
+
+  await ensureRelationField({
+    name: 'fund',
+    label: 'Fund',
+    objectMetadataId: giftStagingObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: fundObjectId,
       targetFieldLabel: 'Gift Staging Rows',
       targetFieldIcon: 'IconInbox',
     },

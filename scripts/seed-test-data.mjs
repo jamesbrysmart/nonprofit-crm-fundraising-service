@@ -8,17 +8,60 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const TIER = 'S';
+const SEED_ONLY = (process.env.SEED_ONLY || '').trim().toLowerCase();
+
+function envInt(name, fallback) {
+  const raw = process.env[name];
+  if (typeof raw !== 'string' || raw.trim().length === 0) {
+    return fallback;
+  }
+
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return fallback;
+  }
+
+  return parsed;
+}
 
 const CORE_BATCH_SIZE = 40;
-const CORE_BATCH_DELAY_MS = 700;
-const GATEWAY_DELAY_MS = 4000;
+const CORE_BATCH_DELAY_MS = envInt('SEED_CORE_BATCH_DELAY_MS', 700);
+// Keep local demo seeding close to the 600-800ms pacing we use elsewhere and rely on request retries for 429s.
+const GATEWAY_DELAY_MS = envInt('SEED_GATEWAY_DELAY_MS', 800);
 const MAX_RETRIES = 4;
 
 const DEFAULT_TWENTY_BASE = 'http://localhost:3000';
 const DEFAULT_GATEWAY_BASE = 'http://localhost:4000';
 
-const START_DATE = new Date('2024-02-01T00:00:00Z');
-const END_DATE = new Date('2026-01-31T23:59:59Z');
+const START_DATE = new Date('2024-07-01T00:00:00Z');
+const END_DATE = new Date('2026-06-30T23:59:59Z');
+
+const FUNDS = [
+  {
+    name: 'Community Resilience Fund',
+    code: 'COMM-RES',
+    description: 'Supports local resilience and rapid-response community work.',
+    isActive: true,
+  },
+  {
+    name: 'Clean Rivers Fund',
+    code: 'CLEAN-RIVERS',
+    description: 'Protects rivers, waterways, and nearby communities from sewage pollution.',
+    isActive: true,
+  },
+  {
+    name: 'Wetlands Recovery Fund',
+    code: 'WETLANDS',
+    description: 'Restores wetlands and wildlife habitats across priority regions.',
+    isActive: true,
+  },
+  {
+    name: 'Youth Climate Action Fund',
+    code: 'YOUTH-CLIMATE',
+    description: 'Backs youth-led environmental campaigning and education.',
+    isActive: true,
+  },
+];
 
 const APPEALS = [
   { name: 'Annual Appeal 2024', startDate: '2024-10-15', endDate: '2024-12-31', appealType: 'annual' },
@@ -29,30 +72,337 @@ const APPEALS = [
   { name: 'Community Event 2026', startDate: '2026-01-15', endDate: '2026-02-15', appealType: 'event' },
 ];
 
+const DEMO_CAMPAIGN = {
+  fundName: 'Clean Rivers Fund',
+  priorAppeal: {
+    name: 'Save Our Rivers 2024',
+    startDate: '2024-09-15',
+    endDate: '2024-12-31',
+    appealType: 'public_campaign',
+    description: 'A campaign to restore river health and build public momentum for cleaner waterways.',
+    goalAmount: buildAmount(180000, 'GBP'),
+    budgetAmount: buildAmount(28000, 'GBP'),
+    targetSolicitedCount: 2400,
+    snapshots: [
+      {
+        countSolicited: 1650,
+        source: 'Mailing list export',
+        capturedAt: '2024-10-01T09:00:00.000Z',
+      },
+    ],
+    rollups: {
+      raisedAmount: buildAmount(187600, 'GBP'),
+      giftCount: 412,
+      donorCount: 366,
+      responseRate: 0.152,
+      costPerPound: 0.15,
+      lastGiftAt: '2024-12-29',
+    },
+  },
+  activeAppeal: {
+    name: 'End Sewage Pollution',
+    startDate: '2026-03-01',
+    endDate: '2026-05-31',
+    appealType: 'public_campaign',
+    description: 'A public appeal to end sewage pollution and protect river health across the UK.',
+    goalAmount: buildAmount(250000, 'GBP'),
+    budgetAmount: buildAmount(42000, 'GBP'),
+    targetSolicitedCount: 3200,
+    snapshots: [
+      {
+        countSolicited: 2200,
+        source: 'Launch email audience',
+        capturedAt: '2026-03-02T09:00:00.000Z',
+      },
+      {
+        countSolicited: 4800,
+        source: 'Weekend donation portal traffic',
+        capturedAt: '2026-03-08T19:00:00.000Z',
+      },
+    ],
+    rollups: {
+      raisedAmount: buildAmount(62850, 'GBP'),
+      giftCount: 127,
+      donorCount: 118,
+      responseRate: 0.025,
+      costPerPound: 0.67,
+      lastGiftAt: '2026-03-09',
+    },
+  },
+  household: {
+    name: 'Pembroke Household',
+    envelopeName: 'The Pembroke Household',
+    salutationFormal: 'The Pembroke Household',
+    salutationInformal: 'Charlotte and Daniel Pembroke',
+    mailingAddress: {
+      addressStreet1: '14 Riverside Close',
+      addressCity: 'Bristol',
+      addressState: 'Bristol',
+      addressPostcode: 'BS1 4ST',
+      addressCountry: 'GB',
+    },
+  },
+  donor: {
+    firstName: 'Charlotte',
+    lastName: 'Pembroke',
+    email: 'charlotte.pembroke@example.org',
+  },
+  supporters: [
+    {
+      firstName: 'Tom',
+      lastName: 'Weaver',
+      email: 'tom.weaver@example.org',
+    },
+    {
+      firstName: 'Nadia',
+      lastName: 'Hussain',
+      email: 'nadia.hussain@example.org',
+    },
+  ],
+  reconciliationDonors: [
+    {
+      firstName: 'Amelia',
+      lastName: 'Reed',
+      email: 'amelia.reed@example.org',
+    },
+    {
+      firstName: 'George',
+      lastName: 'Lewis',
+      email: 'george.lewis@example.org',
+    },
+    {
+      firstName: 'Priya',
+      lastName: 'Shah',
+      email: 'priya.shah@example.org',
+    },
+  ],
+  reconciliation: {
+    payouts: [
+      {
+        key: 'stripeSettled',
+        name: 'End Sewage Pollution Stripe Payout - Weekend settled',
+        payoutReference: 'STRIPE-ESP-20260309-01',
+        sourceSystem: 'stripe',
+        depositDate: '2026-03-09',
+        depositGrossAmount: buildAmount(695, 'GBP'),
+        depositFeeAmount: buildAmount(15, 'GBP'),
+        depositNetAmount: buildAmount(680, 'GBP'),
+        expectedItemCount: 4,
+        status: 'reconciled',
+        matchedGrossAmount: buildAmount(695, 'GBP'),
+        matchedFeeAmount: buildAmount(15, 'GBP'),
+        matchedGiftCount: 4,
+        pendingStagingCount: 0,
+        confirmedAt: '2026-03-09T10:45:00.000Z',
+        note: 'Weekend portal gifts already reconciled against the End Sewage Pollution campaign.',
+      },
+      {
+        key: 'stripePending',
+        name: 'End Sewage Pollution Stripe Payout - Weekend review pending',
+        payoutReference: 'STRIPE-ESP-20260310-02',
+        sourceSystem: 'stripe',
+        depositDate: '2026-03-10',
+        depositGrossAmount: buildAmount(660, 'GBP'),
+        depositFeeAmount: buildAmount(14, 'GBP'),
+        depositNetAmount: buildAmount(646, 'GBP'),
+        expectedItemCount: 6,
+        status: 'partially_reconciled',
+        matchedGrossAmount: buildAmount(420, 'GBP'),
+        matchedFeeAmount: buildAmount(9, 'GBP'),
+        matchedGiftCount: 3,
+        pendingStagingCount: 3,
+        note: 'Three weekend donations remain in staging review before this payout can be fully reconciled.',
+      },
+    ],
+    gifts: [
+      {
+        name: 'Tom Weaver - End Sewage Pollution weekend',
+        donorEmail: 'tom.weaver@example.org',
+        amount: buildAmount(125, 'GBP'),
+        paymentMethod: 'card',
+        intakeSource: 'portal',
+        giftDate: '2026-03-08',
+        externalId: 'demo-esp-weekend-tom-01',
+        payoutKey: 'stripeSettled',
+      },
+      {
+        name: 'Nadia Hussain - End Sewage Pollution weekend',
+        donorEmail: 'nadia.hussain@example.org',
+        amount: buildAmount(60, 'GBP'),
+        paymentMethod: 'card',
+        intakeSource: 'portal',
+        giftDate: '2026-03-08',
+        externalId: 'demo-esp-weekend-nadia-01',
+        payoutKey: 'stripeSettled',
+      },
+      {
+        name: 'Amelia Reed - End Sewage Pollution weekend',
+        donorEmail: 'amelia.reed@example.org',
+        amount: buildAmount(250, 'GBP'),
+        paymentMethod: 'card',
+        intakeSource: 'portal',
+        giftDate: '2026-03-08',
+        externalId: 'demo-esp-weekend-amelia-01',
+        payoutKey: 'stripeSettled',
+      },
+      {
+        name: 'George Lewis - End Sewage Pollution weekend',
+        donorEmail: 'george.lewis@example.org',
+        amount: buildAmount(260, 'GBP'),
+        paymentMethod: 'card',
+        intakeSource: 'portal',
+        giftDate: '2026-03-08',
+        externalId: 'demo-esp-weekend-george-01',
+        payoutKey: 'stripeSettled',
+      },
+      {
+        name: 'Priya Shah - End Sewage Pollution weekend',
+        donorEmail: 'priya.shah@example.org',
+        amount: buildAmount(140, 'GBP'),
+        paymentMethod: 'card',
+        intakeSource: 'portal',
+        giftDate: '2026-03-08',
+        externalId: 'demo-esp-weekend-priya-01',
+        payoutKey: 'stripePending',
+      },
+      {
+        name: 'Amelia Reed - End Sewage Pollution follow-up',
+        donorEmail: 'amelia.reed@example.org',
+        amount: buildAmount(155, 'GBP'),
+        paymentMethod: 'card',
+        intakeSource: 'portal',
+        giftDate: '2026-03-08',
+        externalId: 'demo-esp-weekend-amelia-02',
+        payoutKey: 'stripePending',
+      },
+      {
+        name: 'George Lewis - End Sewage Pollution follow-up',
+        donorEmail: 'george.lewis@example.org',
+        amount: buildAmount(125, 'GBP'),
+        paymentMethod: 'card',
+        intakeSource: 'portal',
+        giftDate: '2026-03-08',
+        externalId: 'demo-esp-weekend-george-02',
+        payoutKey: 'stripePending',
+      },
+    ],
+  },
+  weekendBatch: {
+    name: 'End Sewage Pollution Weekend Response',
+    source: 'portal',
+    status: 'open',
+    expectedCount: 50,
+    notes:
+      'Partner demo fixture: weekend donation portal response requiring Monday-morning review.',
+    representativeRows: [
+      {
+        label: 'Ready - existing donor',
+        status: 'ready_for_process',
+        payload: {
+          donorEmail: 'tom.weaver@example.org',
+          amount: buildAmount(125, 'GBP'),
+          paymentMethod: 'card',
+          giftDate: '2026-03-08',
+          intakeSource: 'portal',
+          externalId: 'esp-weekend-ready-existing-donor',
+          sourceFingerprint: 'esp-weekend-ready-existing-donor',
+          donorFirstName: 'Tom',
+          donorLastName: 'Weaver',
+        },
+      },
+      {
+        label: 'Needs review - donor match',
+        status: 'needs_review',
+        payload: {
+          amount: buildAmount(85, 'GBP'),
+          paymentMethod: 'card',
+          giftDate: '2026-03-08',
+          intakeSource: 'portal',
+          externalId: 'esp-weekend-needs-review-donor',
+          sourceFingerprint: 'esp-weekend-needs-review-donor',
+          donorFirstName: 'Olivia',
+          donorLastName: 'Walker',
+          donorEmail: 'olivia.walker@example.org',
+        },
+      },
+      {
+        label: 'Duplicate blocked',
+        status: 'duplicate_blocked',
+        payload: {
+          donorEmail: 'nadia.hussain@example.org',
+          amount: buildAmount(60, 'GBP'),
+          paymentMethod: 'card',
+          giftDate: '2026-03-08',
+          intakeSource: 'portal',
+          externalId: 'esp-weekend-duplicate-blocked',
+          sourceFingerprint: 'esp-weekend-duplicate-blocked',
+          donorFirstName: 'Nadia',
+          donorLastName: 'Hussain',
+        },
+      },
+      {
+        label: 'Validation failed - missing date',
+        status: 'validation_failed',
+        payload: {
+          amount: buildAmount(42, 'GBP'),
+          paymentMethod: 'card',
+          intakeSource: 'portal',
+          externalId: 'esp-weekend-validation-failed',
+          sourceFingerprint: 'esp-weekend-validation-failed',
+          donorFirstName: 'Maya',
+          donorLastName: 'Green',
+          donorEmail: 'maya.green@example.org',
+        },
+      },
+      {
+        label: 'Process failed - retry',
+        status: 'process_failed',
+        payload: {
+          amount: buildAmount(250, 'GBP'),
+          paymentMethod: 'card',
+          giftDate: '2026-03-08',
+          intakeSource: 'portal',
+          externalId: 'esp-weekend-process-failed',
+          sourceFingerprint: 'esp-weekend-process-failed',
+          donorFirstName: 'Harper',
+          donorLastName: 'Wells',
+          donorEmail: 'harper.wells@example.org',
+        },
+      },
+    ],
+  },
+};
+
 const COUNTS = {
-  people: 300,
-  households: 60,
-  companies: 40,
-  appeals: 6,
-  snapshots: 12,
-  recurringAgreements: 80,
-  gifts: 600,
-  giftStaging: 120,
-  opportunities: 25,
-  giftPayouts: 20,
+  people: envInt('SEED_PEOPLE_COUNT', 220),
+  households: envInt('SEED_HOUSEHOLDS_COUNT', 60),
+  companies: envInt('SEED_COMPANIES_COUNT', 40),
+  appeals: envInt('SEED_APPEALS_COUNT', 6),
+  snapshots: envInt('SEED_SNAPSHOTS_COUNT', 12),
+  recurringAgreements: envInt('SEED_RECURRING_COUNT', 15),
+  gifts: envInt('SEED_GIFT_COUNT', 300),
+  giftStaging: envInt('SEED_BASE_GIFT_STAGING_COUNT', 40),
+  opportunities: envInt('SEED_OPPORTUNITIES_COUNT', 25),
+  giftPayouts: envInt('SEED_PAYOUT_COUNT', 10),
 };
 
 const BATCH_FIXTURE_COUNTS = {
-  cleanSmall: 15,
-  mixedReview: 24,
+  cleanSmall: envInt('SEED_CLEAN_BATCH_COUNT', 10),
+  mixedReview: envInt('SEED_MIXED_BATCH_COUNT', 16),
 };
 
+const BASE_STAGING_STATUS_TEMPLATE = [
+  ...Array(8).fill('processed'),
+  ...Array(12).fill('pending'),
+  ...Array(10).fill('ready_for_process'),
+  ...Array(3).fill('dedupe_review'),
+  ...Array(2).fill('duplicate_blocked'),
+  ...Array(3).fill('validation_failed'),
+  ...Array(2).fill('process_failed'),
+];
+
 const CURRENCY_MIX = [
-  { code: 'USD', weight: 45 },
-  { code: 'GBP', weight: 35 },
-  { code: 'EUR', weight: 8 },
-  { code: 'CAD', weight: 6 },
-  { code: 'AUD', weight: 6 },
+  { code: 'GBP', weight: 100 },
 ];
 
 const PAYMENT_METHODS = [
@@ -396,6 +746,23 @@ async function batchCreate({ baseUrl, endpoint, items, limiter, label }) {
   return results;
 }
 
+async function fetchCoreRecords({ baseUrl, endpoint, limiter, limit = 500 }) {
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${API_KEY}`,
+  };
+  const url = new URL(`${baseUrl}/${endpoint}`);
+  url.searchParams.set('limit', String(limit));
+  const response = await requestJson({
+    method: 'GET',
+    url: url.toString(),
+    headers,
+    limiter,
+  });
+  const items = response?.data?.[endpoint];
+  return Array.isArray(items) ? items : [];
+}
+
 async function createStagingRow(payload, gatewayLimiter, gatewayBase) {
   const url = `${gatewayBase}/api/fundraising/gift-staging`;
   const headers = {
@@ -430,6 +797,54 @@ async function createGiftBatch(payload, gatewayLimiter, gatewayBase) {
     Authorization: `Bearer ${API_KEY}`,
   };
   return requestJson({ method: 'POST', url, body: payload, headers, limiter: gatewayLimiter });
+}
+
+async function createSolicitationSnapshot(payload, limiter, baseUrl) {
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${API_KEY}`,
+  };
+  return requestJson({
+    method: 'POST',
+    url: `${baseUrl}/solicitationSnapshots`,
+    body: payload,
+    headers,
+    limiter,
+  });
+}
+
+async function updateAppeal(appealId, payload, limiter, baseUrl) {
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${API_KEY}`,
+  };
+  return requestJson({
+    method: 'PATCH',
+    url: `${baseUrl}/appeals/${encodeURIComponent(appealId)}`,
+    body: payload,
+    headers,
+    limiter,
+  });
+}
+
+function buildAppealRollup(seedIndex) {
+  const goalAmountValue = randomInt(35000, 220000);
+  const progress = [0.18, 0.32, 0.47, 0.63, 0.81, 1.08][seedIndex % 6];
+  const raisedAmountValue = Math.round(goalAmountValue * progress);
+  const giftCount = randomInt(40, 420);
+  const donorCount = Math.max(18, giftCount - randomInt(4, 60));
+  const responseRate = Number.parseFloat((randomInt(12, 185) / 1000).toFixed(3));
+  const costPerPound = Number.parseFloat((randomInt(8, 72) / 100).toFixed(2));
+  const lastGiftAt = formatDate(randomDateInRange(new Date('2025-11-01'), END_DATE));
+
+  return {
+    raisedAmount: buildAmount(raisedAmountValue, 'GBP'),
+    giftCount,
+    donorCount,
+    responseRate,
+    costPerPound,
+    lastGiftAt,
+  };
 }
 
 function requireNonEmptyIds(label, ids, minCount = 1) {
@@ -521,8 +936,8 @@ function buildCompanies(count) {
 function buildOpportunities(count, companyIds, personIds) {
   const opportunities = [];
   const stages = [
-    { stage: 'PROPOSAL', count: 6 },
-    { stage: 'MEETING', count: 4 },
+    { stage: 'NEW', count: 6 },
+    { stage: 'APPLIED', count: 4 },
     { stage: 'WON', count: 8 },
     { stage: 'LOST', count: 5 },
     { stage: 'WITHDRAWN', count: 2 },
@@ -546,7 +961,7 @@ function buildOpportunities(count, companyIds, personIds) {
   return opportunities;
 }
 
-function buildRecurringAgreements(count, personIds) {
+function buildRecurringAgreements(count, personIds, fundIds = []) {
   const agreements = [];
   const statuses = [
     ...Array(50).fill('active'),
@@ -564,11 +979,11 @@ function buildRecurringAgreements(count, personIds) {
     if (cadenceRoll > 0.9) cadence = 'annual';
     const currency = pickCurrency();
     const amountValue = randomInt(10, 200);
-    const startDate = randomDateInRange(new Date('2024-02-01'), new Date('2025-12-01'));
+    const startDate = randomDateInRange(new Date('2024-07-01'), new Date('2026-02-15'));
     const nextExpectedAt =
       status === 'active'
-        ? formatDate(addDays(new Date('2026-02-01'), randomInt(0, 30)))
-        : formatDate(addDays(new Date('2025-11-01'), randomInt(0, 30)));
+        ? formatDate(addDays(new Date('2026-03-01'), randomInt(0, 45)))
+        : formatDate(addDays(new Date('2026-01-01'), randomInt(0, 45)));
     agreements.push({
       name: `Seed Recurring Agreement ${i + 1}`,
       donorId: randomChoice(personIds),
@@ -580,6 +995,7 @@ function buildRecurringAgreements(count, personIds) {
       nextExpectedAt,
       provider: randomChoice(providers),
       autoProcessEnabled: status === 'active',
+      defaultFundId: fundIds.length > 0 && Math.random() < 0.6 ? randomChoice(fundIds) : undefined,
     });
   }
   return agreements;
@@ -600,7 +1016,7 @@ function buildGiftPayouts(count) {
       name: `Seed Payout ${i + 1}`,
       sourceSystem: randomChoice(['stripe', 'gocardless', 'paypal', 'manual_bank']),
       payoutReference: `PO-${Date.now()}-${i + 1}`,
-      depositDate: formatDate(addDays(new Date('2025-01-01'), i * 14)),
+      depositDate: formatDate(addDays(new Date('2025-12-01'), i * 7)),
       depositGrossAmount: buildAmount(gross, currency),
       depositFeeAmount: buildAmount(fee, currency),
       depositNetAmount: buildAmount(net, currency),
@@ -616,15 +1032,26 @@ function buildGiftPayouts(count) {
 function chooseGiftDateForDonor(donorId, donorProfiles) {
   const profile = donorProfiles.get(donorId);
   if (profile?.type === 'lapsed') {
-    return randomDateInRange(new Date('2024-02-01'), new Date('2025-01-31'));
+    return randomDateInRange(new Date('2024-07-01'), new Date('2025-06-30'));
   }
   if (profile?.type === 'new') {
-    return randomDateInRange(new Date('2025-11-01'), END_DATE);
+    return randomDateInRange(new Date('2026-01-01'), END_DATE);
   }
   return randomSeasonalDate();
 }
 
-function buildGifts(count, donorIds, companyIds, appealIds, opportunityIds, recurringIds, payoutIds, donorProfiles, highValueDonors) {
+function buildGifts(
+  count,
+  donorIds,
+  companyIds,
+  appealIds,
+  fundIds,
+  opportunityIds,
+  recurringIds,
+  payoutIds,
+  donorProfiles,
+  highValueDonors,
+) {
   const gifts = [];
   for (let i = 0; i < count; i += 1) {
     const donorId = randomChoice(donorIds);
@@ -642,6 +1069,7 @@ function buildGifts(count, donorIds, companyIds, appealIds, opportunityIds, recu
     const opportunityId =
       Math.random() < 0.12 && opportunityIds.length > 0 ? randomChoice(opportunityIds) : undefined;
     const appealId = Math.random() < 0.85 ? randomChoice(appealIds) : undefined;
+    const fundId = Math.random() < 0.65 && fundIds.length > 0 ? randomChoice(fundIds) : undefined;
     const giftPayoutId = Math.random() < 0.35 ? randomChoice(payoutIds) : undefined;
     const inKind = Math.random() < 0.02;
     const feeAmount = paymentMethod === 'card' || paymentMethod === 'direct_debit'
@@ -654,6 +1082,7 @@ function buildGifts(count, donorIds, companyIds, appealIds, opportunityIds, recu
       companyId,
       opportunityId,
       appealId,
+      fundId,
       recurringAgreementId,
       giftPayoutId,
       amount: buildAmount(amountValue, currency),
@@ -670,7 +1099,7 @@ function buildGifts(count, donorIds, companyIds, appealIds, opportunityIds, recu
   return gifts;
 }
 
-function buildStagingPayloads(count, donorIds, appealIds, recurringIds, payoutIds, companyIds) {
+function buildStagingPayloads(count, donorIds, appealIds, fundIds, recurringIds, payoutIds, companyIds) {
   const staging = [];
   for (let i = 0; i < count; i += 1) {
     const currency = pickCurrency();
@@ -681,6 +1110,7 @@ function buildStagingPayloads(count, donorIds, appealIds, recurringIds, payoutId
       paymentMethod: pickPaymentMethod(),
       giftDate: formatDate(randomSeasonalDate()),
       appealId: Math.random() < 0.7 ? randomChoice(appealIds) : undefined,
+      fundId: Math.random() < 0.65 && fundIds.length > 0 ? randomChoice(fundIds) : undefined,
       giftPayoutId: Math.random() < 0.3 ? randomChoice(payoutIds) : undefined,
     };
     if (Math.random() < 0.75) {
@@ -695,14 +1125,20 @@ function buildStagingPayloads(count, donorIds, appealIds, recurringIds, payoutId
       }
     }
 
-    if (Math.random() < 0.2 && recurringIds.length > 0) {
+    const shouldBeRecurring = Math.random() < 0.2 && recurringIds.length > 0;
+    if (shouldBeRecurring) {
       base.recurringAgreementId = randomChoice(recurringIds);
       base.giftIntent = 'recurring';
     }
 
-    if (Math.random() < 0.1) {
+    if (!shouldBeRecurring && Math.random() < 0.03) {
       base.giftIntent = 'grant';
       base.organizationName = randomChoice(companyNames);
+      delete base.donorId;
+      delete base.donorFirstName;
+      delete base.donorLastName;
+      delete base.donorEmail;
+      delete base.recurringAgreementId;
       if (Math.random() < 0.3) {
         base.companyId = randomChoice(companyIds);
       }
@@ -727,13 +1163,20 @@ function applyStagingBlockers(payload, counts) {
   }
   if (counts.missingRecurring < 3) {
     payload.giftIntent = 'recurring';
+    delete payload.companyId;
+    delete payload.organizationName;
     delete payload.recurringAgreementId;
     counts.missingRecurring += 1;
   }
   if (counts.missingCompany < 2) {
     payload.giftIntent = 'grant';
     payload.organizationName = randomChoice(companyNames);
+    delete payload.recurringAgreementId;
     delete payload.companyId;
+    delete payload.donorId;
+    delete payload.donorFirstName;
+    delete payload.donorLastName;
+    delete payload.donorEmail;
     counts.missingCompany += 1;
   }
   if (counts.missingAppeal < 4) {
@@ -768,16 +1211,89 @@ async function main() {
   console.log(`Core base: ${coreBase}`);
   console.log(`Gateway base: ${gatewayBase}`);
 
+  if (SEED_ONLY === 'opportunities') {
+    console.log('Seeding opportunities only...');
+    const [people, companies] = await Promise.all([
+      fetchCoreRecords({ baseUrl: coreBase, endpoint: 'people', limiter: coreLimiter }),
+      fetchCoreRecords({ baseUrl: coreBase, endpoint: 'companies', limiter: coreLimiter }),
+    ]);
+    const personIds = people.map((person) => person?.id).filter((id) => typeof id === 'string');
+    const companyIds = companies.map((company) => company?.id).filter((id) => typeof id === 'string');
+    requireNonEmptyIds('people', personIds, 1);
+    requireNonEmptyIds('companies', companyIds, 1);
+
+    console.log('Creating opportunities...');
+    const opportunitiesCreated = await batchCreate({
+      baseUrl: coreBase,
+      endpoint: 'opportunities',
+      items: buildOpportunities(COUNTS.opportunities, companyIds, personIds),
+      limiter: coreLimiter,
+      label: 'Opportunities',
+    });
+
+    console.log('Opportunity seed complete.');
+    console.log(`- Opportunities created: ${opportunitiesCreated.length}`);
+    return;
+  }
+
+  console.log('Creating funds...');
+  const fundsCreated = await batchCreate({
+    baseUrl: coreBase,
+    endpoint: 'funds',
+    items: FUNDS,
+    limiter: coreLimiter,
+    label: 'Funds',
+  });
+  const fundIds = fundsCreated.map((fund) => fund.id);
+  requireNonEmptyIds('funds', fundIds, 1);
+  const fundIdByName = new Map(fundsCreated.map((fund) => [fund.name, fund.id]));
+  const cleanRiversFundId = fundIdByName.get(DEMO_CAMPAIGN.fundName);
+  if (!cleanRiversFundId) {
+    throw new Error(`Missing demo fund "${DEMO_CAMPAIGN.fundName}" after fund seeding`);
+  }
+
   console.log('Creating appeals...');
+  const baselineAppeals = APPEALS.map((appeal) => ({
+    ...appeal,
+    defaultFundId: Math.random() < 0.55 ? randomChoice(fundIds) : undefined,
+  }));
   const appealsCreated = await batchCreate({
     baseUrl: coreBase,
     endpoint: 'appeals',
-    items: APPEALS,
+    items: baselineAppeals,
     limiter: coreLimiter,
     label: 'Appeals',
   });
-  const appealIds = appealsCreated.map((appeal) => appeal.id);
+  const demoAppeals = [
+    {
+      ...DEMO_CAMPAIGN.priorAppeal,
+      rollups: undefined,
+      snapshots: undefined,
+      defaultFundId: cleanRiversFundId,
+    },
+    {
+      ...DEMO_CAMPAIGN.activeAppeal,
+      rollups: undefined,
+      snapshots: undefined,
+      defaultFundId: cleanRiversFundId,
+    },
+  ];
+  const demoAppealsCreated = await batchCreate({
+    baseUrl: coreBase,
+    endpoint: 'appeals',
+    items: demoAppeals,
+    limiter: coreLimiter,
+    label: 'Appeals',
+  });
+  const allAppealsCreated = [...appealsCreated, ...demoAppealsCreated];
+  const appealIds = allAppealsCreated.map((appeal) => appeal.id);
   requireNonEmptyIds('appeals', appealIds, 1);
+  const appealIdByName = new Map(allAppealsCreated.map((appeal) => [appeal.name, appeal.id]));
+  const priorRiversAppealId = appealIdByName.get(DEMO_CAMPAIGN.priorAppeal.name);
+  const activeDemoAppealId = appealIdByName.get(DEMO_CAMPAIGN.activeAppeal.name);
+  if (!priorRiversAppealId || !activeDemoAppealId) {
+    throw new Error('Failed to create demo appeals for the campaign overlay');
+  }
 
   console.log('Creating solicitation snapshots...');
   const snapshotItems = [];
@@ -793,15 +1309,33 @@ async function main() {
       capturedAt: capturedAt.toISOString(),
     });
   }
+  snapshotItems.push(
+    ...DEMO_CAMPAIGN.priorAppeal.snapshots.map((snapshot, index) => ({
+      name: `Seed Demo Snapshot ${index + 1} - ${DEMO_CAMPAIGN.priorAppeal.name}`,
+      appealId: priorRiversAppealId,
+      ...snapshot,
+    })),
+    ...DEMO_CAMPAIGN.activeAppeal.snapshots.map((snapshot, index) => ({
+      name: `Seed Demo Snapshot ${index + 1} - ${DEMO_CAMPAIGN.activeAppeal.name}`,
+      appealId: activeDemoAppealId,
+      ...snapshot,
+    })),
+  );
   for (const snapshot of snapshotItems) {
-    await requestJson({
-      method: 'POST',
-      url: `${coreBase}/solicitationSnapshots`,
-      body: snapshot,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${API_KEY}` },
-      limiter: coreLimiter,
-    });
+    await createSolicitationSnapshot(snapshot, coreLimiter, coreBase);
   }
+
+  console.log('Applying baseline appeal rollups...');
+  for (const [index, appeal] of appealsCreated.entries()) {
+    if (!appeal?.id) {
+      continue;
+    }
+    await updateAppeal(appeal.id, buildAppealRollup(index), coreLimiter, coreBase);
+  }
+
+  console.log('Applying demo appeal rollups...');
+  await updateAppeal(priorRiversAppealId, DEMO_CAMPAIGN.priorAppeal.rollups, coreLimiter, coreBase);
+  await updateAppeal(activeDemoAppealId, DEMO_CAMPAIGN.activeAppeal.rollups, coreLimiter, coreBase);
 
   console.log('Creating households...');
   const households = buildHouseholds(COUNTS.households);
@@ -829,6 +1363,74 @@ async function main() {
   const personIds = peopleCreated.map((person) => person.id);
   requireNonEmptyIds('people', personIds, 20);
 
+  console.log('Creating demo donor context...');
+  const demoHouseholdsCreated = await batchCreate({
+    baseUrl: coreBase,
+    endpoint: 'households',
+    items: [DEMO_CAMPAIGN.household],
+    limiter: coreLimiter,
+    label: 'Households',
+  });
+  const demoHouseholdId = demoHouseholdsCreated[0]?.id;
+  if (!demoHouseholdId) {
+    throw new Error('Failed to create the Pembroke demo household');
+  }
+
+  const demoNamedPeople = [
+    ...DEMO_CAMPAIGN.supporters,
+    ...DEMO_CAMPAIGN.reconciliationDonors,
+  ];
+  const demoPeopleCreated = await batchCreate({
+    baseUrl: coreBase,
+    endpoint: 'people',
+    items: [
+      {
+        name: {
+          firstName: DEMO_CAMPAIGN.donor.firstName,
+          lastName: DEMO_CAMPAIGN.donor.lastName,
+        },
+        emails: {
+          primaryEmail: DEMO_CAMPAIGN.donor.email,
+        },
+        mailingAddress: DEMO_CAMPAIGN.household.mailingAddress,
+        householdId: demoHouseholdId,
+      },
+      ...demoNamedPeople.map((person) => ({
+        name: {
+          firstName: person.firstName,
+          lastName: person.lastName,
+        },
+        emails: {
+          primaryEmail: person.email,
+        },
+        mailingAddress: randomAddress(),
+      })),
+    ],
+    limiter: coreLimiter,
+    label: 'People',
+  });
+  const charlottePembrokeId = demoPeopleCreated[0]?.id;
+  if (!charlottePembrokeId) {
+    throw new Error('Failed to create Charlotte Pembroke for the demo campaign');
+  }
+  const demoPersonIdsByEmail = new Map([[DEMO_CAMPAIGN.donor.email, charlottePembrokeId]]);
+  demoNamedPeople.forEach((person, index) => {
+    const created = demoPeopleCreated[index + 1];
+    if (created?.id) {
+      demoPersonIdsByEmail.set(person.email, created.id);
+    }
+  });
+  const demoSupporterIds = new Map();
+  DEMO_CAMPAIGN.supporters.forEach((supporter) => {
+    const createdId = demoPersonIdsByEmail.get(supporter.email);
+    if (createdId) {
+      demoSupporterIds.set(supporter.email, createdId);
+    }
+  });
+  for (const id of demoPersonIdsByEmail.values()) {
+    personIds.push(id);
+  }
+
   console.log('Setting household primary contacts...');
   for (let i = 0; i < households.length; i += 1) {
     const householdId = households[i].id;
@@ -842,6 +1444,13 @@ async function main() {
       limiter: coreLimiter,
     });
   }
+  await requestJson({
+    method: 'PATCH',
+    url: `${coreBase}/households/${demoHouseholdId}`,
+    body: { primaryContactId: charlottePembrokeId },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${API_KEY}` },
+    limiter: coreLimiter,
+  });
 
   console.log('Creating companies...');
   const companies = buildCompanies(COUNTS.companies);
@@ -867,7 +1476,7 @@ async function main() {
   const opportunityIds = opportunitiesCreated.map((opp) => opp.id);
 
   console.log('Creating recurring agreements...');
-  const recurringAgreements = buildRecurringAgreements(COUNTS.recurringAgreements, personIds);
+  const recurringAgreements = buildRecurringAgreements(COUNTS.recurringAgreements, personIds, fundIds);
   const recurringCreated = await batchCreate({
     baseUrl: coreBase,
     endpoint: 'recurringAgreements',
@@ -888,6 +1497,27 @@ async function main() {
   });
   const payoutIds = payoutsCreated.map((payout) => payout.id);
 
+  console.log('Creating deterministic payout fixtures...');
+  const demoPayoutsCreated = await batchCreate({
+    baseUrl: coreBase,
+    endpoint: 'giftPayouts',
+    items: DEMO_CAMPAIGN.reconciliation.payouts.map(({ key, ...payload }) => payload),
+    limiter: coreLimiter,
+    label: 'GiftPayouts',
+  });
+  const demoPayoutIdByReference = new Map(
+    demoPayoutsCreated.map((payout) => [payout.payoutReference, payout.id]),
+  );
+  const demoPayoutIdByKey = new Map();
+  DEMO_CAMPAIGN.reconciliation.payouts.forEach((payout) => {
+    const payoutId = demoPayoutIdByReference.get(payout.payoutReference);
+    if (!payoutId) {
+      throw new Error(`Failed to create demo payout ${payout.payoutReference}`);
+    }
+    demoPayoutIdByKey.set(payout.key, payoutId);
+    payoutIds.push(payoutId);
+  });
+
   console.log('Preparing donor profiles...');
   const donorProfiles = new Map();
   const shuffled = [...personIds].sort(() => Math.random() - 0.5);
@@ -905,6 +1535,7 @@ async function main() {
     personIds,
     companyIds,
     appealIds,
+    fundIds,
     opportunityIds,
     recurringIds,
     payoutIds,
@@ -919,124 +1550,212 @@ async function main() {
     label: 'Gifts',
   });
 
-  console.log('Creating gift staging rows via gateway...');
-  const stagingPayloads = buildStagingPayloads(
-    COUNTS.giftStaging,
-    personIds,
-    appealIds,
-    recurringIds,
-    payoutIds,
-    companyIds,
-  );
-
-  const stagingStatuses = [
-    ...Array(70).fill('processed'),
-    ...Array(20).fill('pending'),
-    ...Array(8).fill('ready_for_process'),
-    ...Array(4).fill('dedupe_review'),
-    ...Array(4).fill('duplicate_blocked'),
-    ...Array(6).fill('validation_failed'),
-    ...Array(6).fill('process_failed'),
-    ...Array(2).fill('cancelled'),
+  console.log('Creating deterministic campaign gifts...');
+  const demoReconciliationGifts = DEMO_CAMPAIGN.reconciliation.gifts.map((gift) => {
+    const donorId = demoPersonIdsByEmail.get(gift.donorEmail);
+    if (!donorId) {
+      throw new Error(`Missing demo donor ${gift.donorEmail} for reconciliation fixture`);
+    }
+    const payoutId = demoPayoutIdByKey.get(gift.payoutKey);
+    if (!payoutId) {
+      throw new Error(`Missing demo payout ${gift.payoutKey} for reconciliation fixture`);
+    }
+    return {
+      name: gift.name,
+      donorId,
+      appealId: activeDemoAppealId,
+      fundId: cleanRiversFundId,
+      giftPayoutId: payoutId,
+      amount: gift.amount,
+      paymentMethod: gift.paymentMethod,
+      intakeSource: gift.intakeSource,
+      giftDate: gift.giftDate,
+      externalId: gift.externalId,
+    };
+  });
+  const demoCampaignGifts = [
+    {
+      name: 'Charlotte Pembroke - Save Our Rivers 2024',
+      donorId: charlottePembrokeId,
+      appealId: priorRiversAppealId,
+      fundId: cleanRiversFundId,
+      amount: buildAmount(2500, 'GBP'),
+      paymentMethod: 'bank_transfer',
+      intakeSource: 'manual_ui',
+      giftDate: '2024-11-22',
+      externalId: 'demo-charlotte-rivers-2024',
+    },
+    {
+      name: 'Charlotte Pembroke - River Recovery Leadership Gift',
+      donorId: charlottePembrokeId,
+      appealId: priorRiversAppealId,
+      fundId: cleanRiversFundId,
+      amount: buildAmount(1500, 'GBP'),
+      paymentMethod: 'cheque',
+      intakeSource: 'manual_ui',
+      giftDate: '2025-04-14',
+      externalId: 'demo-charlotte-river-recovery-2025',
+    },
+    {
+      name: 'Tom Weaver - Save Our Rivers 2024',
+      donorId: demoSupporterIds.get('tom.weaver@example.org'),
+      appealId: priorRiversAppealId,
+      fundId: cleanRiversFundId,
+      amount: buildAmount(750, 'GBP'),
+      paymentMethod: 'card',
+      intakeSource: 'portal',
+      giftDate: '2024-10-18',
+      externalId: 'demo-tom-rivers-2024',
+    },
+    {
+      name: 'Nadia Hussain - Save Our Rivers 2024',
+      donorId: demoSupporterIds.get('nadia.hussain@example.org'),
+      appealId: priorRiversAppealId,
+      fundId: cleanRiversFundId,
+      amount: buildAmount(420, 'GBP'),
+      paymentMethod: 'direct_debit',
+      intakeSource: 'portal',
+      giftDate: '2024-11-03',
+      externalId: 'demo-nadia-rivers-2024',
+    },
+    ...demoReconciliationGifts,
   ];
+  await batchCreate({
+    baseUrl: coreBase,
+    endpoint: 'gifts',
+    items: demoCampaignGifts,
+    limiter: coreLimiter,
+    label: 'Gifts',
+  });
 
   const stagingResults = [];
-  let missingGiftDateCount = 0;
-  let missingIdentityCount = 0;
-  let missingRecurringCount = 0;
-  let missingCompanyCount = 0;
-  let missingAppealCount = 0;
-  let missingPayoutCount = 0;
-  let missingPaymentCount = 0;
+  if (COUNTS.giftStaging > 0) {
+    console.log('Creating gift staging rows via gateway...');
+    const stagingPayloads = buildStagingPayloads(
+      COUNTS.giftStaging,
+      personIds,
+      appealIds,
+      fundIds,
+      recurringIds,
+      payoutIds,
+      companyIds,
+    );
 
-  for (let i = 0; i < stagingPayloads.length; i += 1) {
-    const status = stagingStatuses[i] || 'pending';
-    const payload = stagingPayloads[i];
+    const stagingStatuses = Array.from(
+      { length: COUNTS.giftStaging },
+      (_, index) => BASE_STAGING_STATUS_TEMPLATE[index] || 'pending',
+    );
 
-    const allowBlockers = status !== 'processed' && status !== 'ready_for_process';
+    let missingGiftDateCount = 0;
+    let missingIdentityCount = 0;
+    let missingRecurringCount = 0;
+    let missingCompanyCount = 0;
+    let missingAppealCount = 0;
+    let missingPayoutCount = 0;
+    let missingPaymentCount = 0;
 
-    if (allowBlockers && missingGiftDateCount < 3) {
-      delete payload.giftDate;
-      missingGiftDateCount += 1;
-    }
-    if (allowBlockers && missingIdentityCount < 5) {
-      delete payload.donorId;
-      delete payload.donorFirstName;
-      delete payload.donorLastName;
-      delete payload.donorEmail;
-      missingIdentityCount += 1;
-    }
-    if (allowBlockers && missingRecurringCount < 3) {
-      payload.giftIntent = 'recurring';
-      delete payload.recurringAgreementId;
-      missingRecurringCount += 1;
-    }
-    if (allowBlockers && missingCompanyCount < 2) {
-      payload.giftIntent = 'grant';
-      payload.organizationName = randomChoice(companyNames);
-      delete payload.companyId;
-      missingCompanyCount += 1;
-    }
+    for (let i = 0; i < stagingPayloads.length; i += 1) {
+      const status = stagingStatuses[i] || 'pending';
+      const payload = stagingPayloads[i];
 
-    if (allowBlockers && missingAppealCount < 10) {
-      delete payload.appealId;
-      missingAppealCount += 1;
-    }
-    if (allowBlockers && missingPayoutCount < 10) {
-      delete payload.giftPayoutId;
-      missingPayoutCount += 1;
-    }
-    if (allowBlockers && missingPaymentCount < 10) {
-      delete payload.paymentMethod;
-      missingPaymentCount += 1;
-    }
+      const allowBlockers = status !== 'processed' && status !== 'ready_for_process';
 
-    const result = await createStagingRow(payload, gatewayLimiter, gatewayBase);
-    stagingResults.push({
-      id: result?.data?.giftStaging?.id,
-      rawPayload: result?.meta?.rawPayload,
-    });
-  }
-  const createdStagingIds = stagingResults.map((row) => row.id).filter(Boolean);
-  requireNonEmptyIds('gift staging rows', createdStagingIds, Math.floor(COUNTS.giftStaging * 0.8));
+      if (allowBlockers && missingGiftDateCount < 3) {
+        delete payload.giftDate;
+        missingGiftDateCount += 1;
+      }
+      if (allowBlockers && missingIdentityCount < 5) {
+        delete payload.donorId;
+        delete payload.donorFirstName;
+        delete payload.donorLastName;
+        delete payload.donorEmail;
+        missingIdentityCount += 1;
+      }
+      if (allowBlockers && missingRecurringCount < 3) {
+        payload.giftIntent = 'recurring';
+        delete payload.companyId;
+        delete payload.organizationName;
+        delete payload.recurringAgreementId;
+        missingRecurringCount += 1;
+      }
+      if (allowBlockers && missingCompanyCount < 2) {
+        payload.giftIntent = 'grant';
+        payload.organizationName = randomChoice(companyNames);
+        delete payload.recurringAgreementId;
+        delete payload.companyId;
+        delete payload.donorId;
+        delete payload.donorFirstName;
+        delete payload.donorLastName;
+        delete payload.donorEmail;
+        missingCompanyCount += 1;
+      }
 
-  console.log('Updating staging statuses...');
-  for (let i = 0; i < stagingResults.length; i += 1) {
-    const status = stagingStatuses[i] || 'pending';
-    const staging = stagingResults[i];
-    if (!staging.id) continue;
-    if (status === 'processed') {
-      await updateStagingStatus(
-        staging.id,
-        {
-          processingStatus: 'ready_for_process',
-          validationStatus: 'passed',
-          dedupeStatus: 'passed',
-          rawPayload: staging.rawPayload,
-        },
-        gatewayLimiter,
-        gatewayBase,
-      );
-      await processStaging(staging.id, gatewayLimiter, gatewayBase);
-      continue;
-    }
+      if (allowBlockers && missingAppealCount < 10) {
+        delete payload.appealId;
+        missingAppealCount += 1;
+      }
+      if (allowBlockers && missingPayoutCount < 10) {
+        delete payload.giftPayoutId;
+        missingPayoutCount += 1;
+      }
+      if (allowBlockers && missingPaymentCount < 10) {
+        delete payload.paymentMethod;
+        missingPaymentCount += 1;
+      }
 
-    const update = { processingStatus: status };
-    if (status === 'dedupe_review' || status === 'duplicate_blocked') {
-      update.dedupeStatus = status;
-      update.processingStatus = 'pending';
+      const result = await createStagingRow(payload, gatewayLimiter, gatewayBase);
+      stagingResults.push({
+        id: result?.data?.giftStaging?.id,
+        rawPayload: result?.meta?.rawPayload,
+      });
     }
-    if (status === 'validation_failed') {
-      update.validationStatus = 'failed';
-      update.processingStatus = 'pending';
+    const createdStagingIds = stagingResults.map((row) => row.id).filter(Boolean);
+    requireNonEmptyIds(
+      'gift staging rows',
+      createdStagingIds,
+      Math.max(1, Math.floor(COUNTS.giftStaging * 0.8)),
+    );
+
+    console.log('Updating staging statuses...');
+    for (let i = 0; i < stagingResults.length; i += 1) {
+      const status = stagingStatuses[i] || 'pending';
+      const staging = stagingResults[i];
+      if (!staging.id) continue;
+      if (status === 'processed') {
+        await updateStagingStatus(
+          staging.id,
+          {
+            processingStatus: 'ready_for_process',
+            validationStatus: 'passed',
+            dedupeStatus: 'passed',
+            rawPayload: staging.rawPayload,
+          },
+          gatewayLimiter,
+          gatewayBase,
+        );
+        await processStaging(staging.id, gatewayLimiter, gatewayBase);
+        continue;
+      }
+
+      const update = { processingStatus: status };
+      if (status === 'dedupe_review' || status === 'duplicate_blocked') {
+        update.dedupeStatus = status;
+        update.processingStatus = 'pending';
+      }
+      if (status === 'validation_failed') {
+        update.validationStatus = 'failed';
+        update.processingStatus = 'pending';
+      }
+      if (status === 'process_failed') {
+        update.processingStatus = 'process_failed';
+      }
+      if (status === 'cancelled') {
+        update.processingStatus = 'cancelled';
+      }
+      await updateStagingStatus(staging.id, update, gatewayLimiter, gatewayBase);
     }
-    if (status === 'process_failed') {
-      update.processingStatus = 'process_failed';
-    }
-    if (status === 'cancelled') {
-      update.processingStatus = 'cancelled';
-    }
-    await updateStagingStatus(staging.id, update, gatewayLimiter, gatewayBase);
+  } else {
+    console.log('Skipping base gift staging rows (SEED_BASE_GIFT_STAGING_COUNT=0).');
   }
 
   console.log('Creating explicit gift batch fixtures (unprocessed)...');
@@ -1074,6 +1793,7 @@ async function main() {
     BATCH_FIXTURE_COUNTS.cleanSmall,
     personIds,
     appealIds,
+    fundIds,
     recurringIds,
     payoutIds,
     companyIds,
@@ -1112,6 +1832,7 @@ async function main() {
     BATCH_FIXTURE_COUNTS.mixedReview,
     personIds,
     appealIds,
+    fundIds,
     recurringIds,
     payoutIds,
     companyIds,
@@ -1169,11 +1890,148 @@ async function main() {
     await updateStagingStatus(stagingId, statusUpdate, gatewayLimiter, gatewayBase);
   }
 
+  console.log('Creating deterministic weekend response batch...');
+  const weekendBatchResponse = await createGiftBatch(
+    {
+      name: DEMO_CAMPAIGN.weekendBatch.name,
+      source: DEMO_CAMPAIGN.weekendBatch.source,
+      status: DEMO_CAMPAIGN.weekendBatch.status,
+      expectedCount: DEMO_CAMPAIGN.weekendBatch.expectedCount,
+      notes: DEMO_CAMPAIGN.weekendBatch.notes,
+    },
+    gatewayLimiter,
+    gatewayBase,
+  );
+  const weekendBatchId = weekendBatchResponse?.data?.createGiftBatch?.id;
+  if (!weekendBatchId) {
+    throw new Error('Failed to create the demo weekend response batch');
+  }
+  const pendingWeekendPayoutId = demoPayoutIdByKey.get('stripePending');
+  if (!pendingWeekendPayoutId) {
+    throw new Error('Failed to resolve the pending weekend payout for reconciliation fixtures');
+  }
+
+  const weekendRepresentativeRows = DEMO_CAMPAIGN.weekendBatch.representativeRows.map((row) => ({
+    ...row,
+    payload: {
+      ...row.payload,
+      donorId:
+        row.payload.donorEmail && demoSupporterIds.has(row.payload.donorEmail)
+          ? demoSupporterIds.get(row.payload.donorEmail)
+          : undefined,
+      fundId: cleanRiversFundId,
+      appealId: activeDemoAppealId,
+      giftBatchId: weekendBatchId,
+      giftPayoutId:
+        row.status === 'needs_review' ||
+        row.status === 'validation_failed' ||
+        row.status === 'process_failed'
+          ? pendingWeekendPayoutId
+          : undefined,
+    },
+  }));
+
+  const remainingWeekendRows =
+    DEMO_CAMPAIGN.weekendBatch.expectedCount - weekendRepresentativeRows.length;
+  const weekendFillerPayloads = buildStagingPayloads(
+    remainingWeekendRows,
+    personIds,
+    [activeDemoAppealId],
+    [cleanRiversFundId],
+    recurringIds,
+    payoutIds,
+    companyIds,
+  ).map((payload, index) => ({
+    ...payload,
+    intakeSource: 'portal',
+    giftBatchId: weekendBatchId,
+    appealId: activeDemoAppealId,
+    fundId: cleanRiversFundId,
+    externalId:
+      payload.externalId ?? `esp-weekend-filler-${String(index + 1).padStart(3, '0')}`,
+    sourceFingerprint:
+      payload.sourceFingerprint ??
+      `esp-weekend-filler-${String(index + 1).padStart(3, '0')}`,
+  }));
+
+  const weekendFillerStatuses = [
+    ...Array(22).fill('ready_for_process'),
+    ...Array(10).fill('pending'),
+    ...Array(4).fill('needs_review'),
+    ...Array(2).fill('duplicate_blocked'),
+    ...Array(3).fill('validation_failed'),
+    ...Array(2).fill('process_failed'),
+    ...Array(2).fill('cancelled'),
+  ];
+
+  const weekendRows = [
+    ...weekendRepresentativeRows,
+    ...weekendFillerPayloads.map((payload, index) => ({
+      label: `Filler ${index + 1}`,
+      status: weekendFillerStatuses[index] ?? 'pending',
+      payload,
+    })),
+  ];
+  const weekendBatchRows = [];
+
+  for (const [index, row] of weekendRows.entries()) {
+    const payload = { ...row.payload };
+    if (
+      payload.donorEmail &&
+      payload.donorId &&
+      payload.donorEmail !== DEMO_CAMPAIGN.donor.email
+    ) {
+      delete payload.donorFirstName;
+      delete payload.donorLastName;
+    }
+    const result = await createStagingRow(payload, gatewayLimiter, gatewayBase);
+    const stagingId = extractCreatedId(
+      result,
+      `weekend batch row ${index + 1} (${row.label})`,
+    );
+    weekendBatchRows.push({ id: stagingId, label: row.label, status: row.status });
+
+    const statusUpdate = { giftBatchId: weekendBatchId };
+    if (row.status === 'ready_for_process') {
+      statusUpdate.processingStatus = 'ready_for_process';
+      statusUpdate.validationStatus = 'passed';
+      statusUpdate.dedupeStatus = 'passed';
+    } else if (row.status === 'needs_review') {
+      statusUpdate.processingStatus = 'pending';
+      statusUpdate.dedupeStatus = 'needs_review';
+    } else if (row.status === 'duplicate_blocked') {
+      statusUpdate.processingStatus = 'pending';
+      statusUpdate.dedupeStatus = 'needs_review';
+      statusUpdate.errorDetail = 'Possible duplicate of an existing donation; review before processing.';
+    } else if (row.status === 'validation_failed') {
+      statusUpdate.processingStatus = 'pending';
+      statusUpdate.validationStatus = 'failed';
+    } else if (row.status === 'process_failed') {
+      statusUpdate.processingStatus = 'process_failed';
+      statusUpdate.errorDetail = 'Gateway processing failed for this donation; retry after review.';
+    } else if (row.status === 'cancelled') {
+      statusUpdate.processingStatus = 'cancelled';
+    } else {
+      statusUpdate.processingStatus = 'pending';
+    }
+
+    await updateStagingStatus(stagingId, statusUpdate, gatewayLimiter, gatewayBase);
+  }
+
   console.log('Seed data complete.');
   console.log('Seed summary:');
-  console.log(`- Base staged rows created: ${createdStagingIds.length}`);
+  console.log(`- Funds created: ${fundIds.length}`);
+  console.log(`- Demo fund: ${DEMO_CAMPAIGN.fundName} (${cleanRiversFundId})`);
+  console.log(`- Demo appeal: ${DEMO_CAMPAIGN.activeAppeal.name} (${activeDemoAppealId})`);
+  console.log(`- Prior rivers appeal: ${DEMO_CAMPAIGN.priorAppeal.name} (${priorRiversAppealId})`);
+  console.log(`- Demo donor: ${DEMO_CAMPAIGN.donor.firstName} ${DEMO_CAMPAIGN.donor.lastName} (${charlottePembrokeId})`);
+  console.log(`- Base staged rows created: ${stagingResults.length}`);
   console.log(`- Gift batch fixture (clean): ${cleanBatchId} rows=${cleanBatchRows.length}`);
   console.log(`- Gift batch fixture (mixed): ${mixedBatchId} rows=${mixedBatchRows.length}`);
+  console.log(`- Demo batch: ${DEMO_CAMPAIGN.weekendBatch.name} (${weekendBatchId}) rows=${weekendBatchRows.length}`);
+  for (const payout of DEMO_CAMPAIGN.reconciliation.payouts) {
+    console.log(`- Demo payout: ${payout.payoutReference} (${demoPayoutIdByKey.get(payout.key)}) status=${payout.status}`);
+  }
   console.log('- Gift batches are intentionally left unprocessed in v1; use UI "Process batch" to run.');
 }
 
