@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
-import type { GiftBatchProcessRunSnapshot } from '../../api';
+import type {
+  GiftBatchDonorMatchRunSnapshot,
+  GiftBatchProcessRunSnapshot,
+} from '../../api';
 import { SummaryBand } from '../operations-shell/SummaryBand';
+import { AppliedFilterChips } from '../ui/AppliedFilterChips';
 import { FilterChipGroup } from '../ui/FilterChipGroup';
 import { InlineAlert } from '../ui/InlineAlert';
 import { MetricCard } from '../ui/MetricCard';
@@ -10,7 +14,7 @@ interface SummaryProps {
   statusSummary: {
     total: number;
     needsAttention: number;
-    eligibleNow: number;
+    ready: number;
     processFailed: number;
     processed: number;
   };
@@ -32,32 +36,36 @@ interface SummaryProps {
   } | null;
   activeIntakeSources: string[];
   activeBatchId: string | null;
+  batchInboxOpen: boolean;
   hasActiveFilters: boolean;
   actionError: string | null;
   loading: boolean;
   isRefreshing: boolean;
   showDuplicatesOnly: boolean;
   highValueOnly: boolean;
+  includeProcessed: boolean;
   activeBatchLabel?: string | null;
+  activeBatchNeedsDonorMatchCount: number;
+  batchDonorMatchRun: GiftBatchDonorMatchRunSnapshot | null;
+  batchDonorMatchBusy: boolean;
   batchProcessRun: GiftBatchProcessRunSnapshot | null;
   batchProcessBusy: boolean;
   refresh(): Promise<void>;
   onClearFilters(): void;
   onToggleIntakeSource(label: string): void;
   onSelectBatch(batchId: string): void;
+  onToggleBatchInbox(): void;
   onToggleDuplicates(): void;
   onToggleHighValue(): void;
+  onToggleIncludeProcessed(): void;
+  onExitBatchScope(): void;
+  onRunDonorMatch(): void;
   onProcessBatch(): void;
 }
 
 const toggleChipBase =
   'f-chip f-text-sm f-font-semibold f-text-slate-700';
 const toggleChipActive = 'f-border-primary f-bg-primary/10 f-text-primary';
-const filterChipBase =
-  'f-inline-flex f-items-center f-gap-2 f-rounded-full f-bg-slate-100 f-text-slate-700 f-text-xs f-font-semibold f-px-3 f-py-1';
-const filterChipClear =
-  'f-inline-flex f-items-center f-justify-center f-rounded-full f-bg-white f-text-slate-500 f-text-[11px] f-font-bold f-w-4 f-h-4 hover:f-text-slate-700';
-
 export function StagingQueueSummary({
   statusSummary,
   searchValue,
@@ -73,32 +81,42 @@ export function StagingQueueSummary({
   batchDiagnosticsSummary,
   activeIntakeSources,
   activeBatchId,
+  batchInboxOpen,
   hasActiveFilters,
   actionError,
   loading,
   isRefreshing,
   showDuplicatesOnly,
   highValueOnly,
+  includeProcessed,
   activeBatchLabel,
+  activeBatchNeedsDonorMatchCount,
+  batchDonorMatchRun,
+  batchDonorMatchBusy,
   batchProcessRun,
   batchProcessBusy,
   refresh,
   onClearFilters,
   onToggleIntakeSource,
   onSelectBatch,
+  onToggleBatchInbox,
   onToggleDuplicates,
   onToggleHighValue,
+  onToggleIncludeProcessed,
+  onExitBatchScope,
+  onRunDonorMatch,
   onProcessBatch,
 }: SummaryProps): JSX.Element {
+  const scopeMode = activeBatchId ? 'parent' : 'workspace';
   const statusPills = useMemo(
     () => [
-      { label: 'Total', value: statusSummary.total },
+      { label: includeProcessed ? 'In view' : 'Open records', value: statusSummary.total },
       { label: 'Needs attention', value: statusSummary.needsAttention },
-      { label: 'Eligible now', value: statusSummary.eligibleNow },
+      { label: 'Ready', value: statusSummary.ready },
       { label: 'Failed', value: statusSummary.processFailed },
-      { label: 'Processed', value: statusSummary.processed },
+      ...(includeProcessed ? [{ label: 'Processed', value: statusSummary.processed }] : []),
     ],
-    [statusSummary],
+    [includeProcessed, statusSummary],
   );
 
   const activeFilterChips = useMemo(() => {
@@ -144,6 +162,13 @@ export function StagingQueueSummary({
         onClear: () => onToggleHighValue(),
       });
     }
+    if (includeProcessed) {
+      chips.push({
+        key: 'processed',
+        label: 'Processed visible',
+        onClear: () => onToggleIncludeProcessed(),
+      });
+    }
     return chips;
   }, [
     searchValue,
@@ -152,11 +177,13 @@ export function StagingQueueSummary({
     batchSummary,
     showDuplicatesOnly,
     highValueOnly,
+    includeProcessed,
     onSearchChange,
     onToggleIntakeSource,
     onSelectBatch,
     onToggleDuplicates,
     onToggleHighValue,
+    onToggleIncludeProcessed,
   ]);
 
   const filterCount = activeFilterChips.length;
@@ -178,7 +205,37 @@ export function StagingQueueSummary({
 
   return (
     <SummaryBand>
-      <div className="f-flex f-flex-col f-gap-3 lg:f-flex-row lg:f-items-center lg:f-justify-between">
+      <div className="f-flex f-flex-col f-gap-2 sm:f-flex-row sm:f-items-center sm:f-justify-between">
+        <div className="f-space-y-1">
+          <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+            {scopeMode === 'parent' ? 'Batch scope' : 'Workspace scope'}
+          </p>
+          <h3 className="f-m-0 f-text-base f-font-semibold f-text-ink">
+            {scopeMode === 'parent'
+              ? activeBatchLabel ?? 'Gift batch'
+              : 'Gift processing active queue'}
+          </h3>
+          <p className="f-m-0 f-text-sm f-text-slate-600">
+            {scopeMode === 'parent'
+              ? 'Review this batch, clear review debt, then process it when enough records are ready.'
+              : 'Focus the queue on active work only, then open a batch when you want to review or process in context.'}
+          </p>
+        </div>
+        <div className="f-flex f-flex-wrap f-gap-2">
+          {scopeMode === 'workspace' && batchSummary.length > 0 ? (
+            <button type="button" className="f-btn--secondary" onClick={onToggleBatchInbox}>
+              {batchInboxOpen ? 'Hide new batches' : `New batches (${batchSummary.length})`}
+            </button>
+          ) : null}
+          {scopeMode === 'parent' ? (
+            <button type="button" className="f-btn--ghost" onClick={onExitBatchScope}>
+              Back to workspace
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="f-flex f-flex-col f-gap-2.5 lg:f-flex-row lg:f-items-center lg:f-justify-between">
         <div className="f-grid f-grid-cols-2 lg:f-grid-cols-5 f-gap-2 f-flex-1">
           {statusPills.map((pill) => {
             const tone =
@@ -186,7 +243,7 @@ export function StagingQueueSummary({
                 ? 'danger'
                 : pill.label === 'Needs attention'
                   ? 'warning'
-                  : pill.label === 'Processed'
+                  : pill.label === 'Ready' || pill.label === 'Processed'
                     ? 'success'
                     : 'default';
 
@@ -205,6 +262,21 @@ export function StagingQueueSummary({
             <button
               type="button"
               className="f-btn--secondary"
+              onClick={onRunDonorMatch}
+              disabled={batchDonorMatchBusy || activeBatchNeedsDonorMatchCount === 0}
+              title={
+                activeBatchNeedsDonorMatchCount > 0
+                  ? `Run donor match for ${activeBatchNeedsDonorMatchCount} records`
+                  : 'No donor-match candidates in this batch'
+              }
+            >
+              {batchDonorMatchBusy ? 'Running donor match…' : 'Run donor match'}
+            </button>
+          ) : null}
+          {activeBatchId ? (
+            <button
+              type="button"
+              className="f-btn--primary"
               onClick={onProcessBatch}
               disabled={batchProcessBusy}
               title={
@@ -241,7 +313,36 @@ export function StagingQueueSummary({
         <InlineAlert tone="error" role="alert" message={actionError} />
       ) : null}
 
-      <div className="f-flex f-flex-col f-gap-3 lg:f-flex-row lg:f-items-center lg:f-justify-between">
+      {scopeMode === 'workspace' && batchSummary.length > 0 && batchInboxOpen ? (
+        <div className="f-space-y-2">
+          <div className="f-flex f-items-center f-justify-between f-gap-3">
+            <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+              New batches
+            </p>
+            <p className="f-m-0 f-text-xs f-text-slate-500">
+              Choose one batch to open in focused batch mode.
+            </p>
+          </div>
+          <div className="f-grid f-grid-cols-1 md:f-grid-cols-2 xl:f-grid-cols-3 f-gap-2">
+            {batchSummary.slice(0, 6).map(({ id, label, count }) => (
+              <button
+                key={id}
+                type="button"
+                className="f-flex f-items-center f-justify-between f-gap-3 f-rounded-xl f-border f-border-slate-300 f-bg-white f-px-3 f-py-2.5 f-text-left hover:f-border-primary/40 hover:f-bg-slate-50"
+                onClick={() => onSelectBatch(id)}
+              >
+                <div className="f-min-w-0">
+                  <p className="f-m-0 f-text-sm f-font-semibold f-text-ink f-truncate">{label}</p>
+                  <p className="f-m-0 f-text-xs f-text-slate-500">{count} active records in this batch</p>
+                </div>
+                <span className="f-text-xs f-font-semibold f-text-primary">Open batch</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="f-flex f-flex-col f-gap-2.5 lg:f-flex-row lg:f-items-center lg:f-justify-between">
         <div className="f-flex f-flex-wrap f-gap-2 f-items-center">
           <details className="f-disclosure-card">
             <summary className="f-disclosure-summary">
@@ -253,6 +354,8 @@ export function StagingQueueSummary({
                 onChange={onSearchChange}
                 label="Search"
                 placeholder="Search staging records"
+                compact
+                hideLabel
               />
 
               <div>
@@ -266,7 +369,7 @@ export function StagingQueueSummary({
                 )}
               </div>
 
-              {batchSummary.length > 0 ? (
+              {scopeMode === 'workspace' && batchSummary.length > 0 ? (
                 <div>
                   <p className="f-text-xs f-uppercase f-tracking-[0.08em] f-text-slate-500 f-mb-1 f-mt-0">
                     Gift batches
@@ -290,14 +393,21 @@ export function StagingQueueSummary({
                 >
                   High value (≥ £1k)
                 </button>
+                <button
+                  type="button"
+                  className={`${toggleChipBase} ${includeProcessed ? toggleChipActive : ''}`}
+                  onClick={onToggleIncludeProcessed}
+                >
+                  Include processed
+                </button>
               </div>
             </div>
           </details>
 
           <div className="f-field">
-            <label className="f-field-label">Sort</label>
+            <label className="f-field-label f-sr-only">Sort</label>
             <select
-              className="f-input"
+              className="f-input f-h-10"
               value={sortValue}
               onChange={(event) => onSortChange(event.target.value)}
             >
@@ -336,28 +446,14 @@ export function StagingQueueSummary({
         </details>
       </div>
 
-      {activeFilterChips.length > 0 ? (
-        <div className="f-flex f-flex-wrap f-items-center f-gap-2">
-          {activeFilterChips.map((chip) => (
-            <span key={chip.key} className={filterChipBase}>
-              {chip.label}
-              <button
-                type="button"
-                className={filterChipClear}
-                onClick={chip.onClear}
-                aria-label={`Clear filter ${chip.label}`}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          {hasActiveFilters ? (
-            <button type="button" className="f-btn--ghost" onClick={onClearFilters}>
-              Clear all
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <AppliedFilterChips
+        items={activeFilterChips.map((chip) => ({
+          id: chip.key,
+          label: chip.label,
+          onClear: chip.onClear,
+        }))}
+        onClearAll={hasActiveFilters ? onClearFilters : undefined}
+      />
 
       {batchDiagnosticsSummary ? (
         <div className="f-rounded-lg f-border f-border-slate-200 f-bg-slate-50/60 f-px-3 f-py-2 f-text-xs f-text-slate-600">
@@ -391,6 +487,25 @@ export function StagingQueueSummary({
                 Low identity confidence: {batchDiagnosticsSummary.lowIdentityCount}
               </span>
             ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {batchDonorMatchRun ? (
+        <div className="f-rounded-lg f-border f-border-slate-200 f-bg-white f-px-3 f-py-2 f-text-xs f-text-slate-600">
+          <div className="f-flex f-flex-wrap f-items-center f-gap-2">
+            <span className="f-font-semibold">Donor match run</span>
+            <code>{batchDonorMatchRun.runId}</code>
+            <span className="f-badge f-bg-slate-200 f-text-ink">
+              {batchDonorMatchRun.status.replace(/_/g, ' ')}
+            </span>
+          </div>
+          <div className="f-mt-1">
+            Attempted {batchDonorMatchRun.progress.attempted} of{' '}
+            {batchDonorMatchRun.progress.totalCandidates}; resolved{' '}
+            {batchDonorMatchRun.progress.resolved}; review required{' '}
+            {batchDonorMatchRun.progress.reviewRequired}; no match{' '}
+            {batchDonorMatchRun.progress.noMatch}; errors {batchDonorMatchRun.progress.errors}
           </div>
         </div>
       ) : null}

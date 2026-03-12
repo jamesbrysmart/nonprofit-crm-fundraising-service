@@ -33,7 +33,7 @@ export function ManualGiftStatus({
         </div>
       ) : null}
 
-      <div className="f-flex f-justify-end">
+      <div className="f-sticky f-bottom-0 f-z-10 f-flex f-justify-end f-border-t f-border-slate-200 f-bg-white/95 f-pt-3 f-backdrop-blur-sm">
         <button
           type="submit"
           className="f-btn--primary"

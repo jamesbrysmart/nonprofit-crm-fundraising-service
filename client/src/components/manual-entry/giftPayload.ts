@@ -1,5 +1,5 @@
 import { GiftCreatePayload } from '../../api';
-import type { GiftFormState } from '../ManualGiftEntry';
+import type { GiftFormState } from '../../hooks/useManualGiftEntryController';
 
 export function buildGiftPayload(
   state: GiftFormState,
@@ -32,6 +32,10 @@ export function buildGiftPayload(
   const appealId = state.appealId.trim();
   if (appealId.length > 0) {
     payload.appealId = appealId;
+  }
+  const fundId = state.fundId.trim();
+  if (fundId.length > 0) {
+    payload.fundId = fundId;
   }
 
   const intent = state.giftIntent;

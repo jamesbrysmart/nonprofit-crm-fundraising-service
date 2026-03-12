@@ -11,6 +11,7 @@ interface QueueTableProps {
   loading: boolean;
   error: string | null;
   hasActiveFilters?: boolean;
+  onOpenBatch(batchId: string): void;
   onReview(id: string): void;
   onMarkReady(id: string): void;
   onProcess(id: string): void;
@@ -24,6 +25,7 @@ export function StagingQueueTable({
   loading,
   error,
   hasActiveFilters = false,
+  onOpenBatch,
   onReview,
   onMarkReady,
   onProcess,
@@ -54,48 +56,52 @@ export function StagingQueueTable({
   const headerCell = operationsVisual.table.headerCell;
   const dataCell = operationsVisual.table.dataCell;
   const showColumn = (key: string) => visibleColumns.includes(key);
+  const columnWidths: Record<string, string> = {
+    donor: 'f-w-[28%]',
+    amount: 'f-w-[8rem]',
+    giftDate: 'f-w-[7.5rem]',
+    eligibility: 'f-w-[24%]',
+    source: 'f-w-[14%]',
+    actions: 'f-w-[10rem]',
+  };
+  const columnWidth = (key: string) => columnWidths[key] ?? '';
 
   return (
     <DataQueueTable>
       <thead>
         <tr>
-          {showColumn('stagingId') ? (
-            <th scope="col" className={headerCell}>
-              Staging ID
-            </th>
-          ) : null}
           {showColumn('donor') ? (
-            <th scope="col" className={headerCell}>
+            <th scope="col" className={`${headerCell} ${columnWidth('donor')}`}>
               Donor
             </th>
           ) : null}
           {showColumn('amount') ? (
-            <th scope="col" className={headerCell}>
+            <th scope="col" className={`${headerCell} ${columnWidth('amount')}`}>
               Amount
             </th>
           ) : null}
-          {showColumn('updated') ? (
-            <th scope="col" className={headerCell}>
-              Updated
+          {showColumn('giftDate') ? (
+            <th scope="col" className={`${headerCell} ${columnWidth('giftDate')} f-whitespace-nowrap`}>
+              Gift date
             </th>
           ) : null}
           {showColumn('eligibility') ? (
-            <th scope="col" className={headerCell}>
-              Eligibility / needs
+            <th scope="col" className={`${headerCell} ${columnWidth('eligibility')}`}>
+              State / next step
             </th>
           ) : null}
           {showColumn('source') ? (
-            <th scope="col" className={headerCell}>
-              Source
+            <th scope="col" className={`${headerCell} ${columnWidth('source')}`}>
+              Context
             </th>
           ) : null}
           {showColumn('alerts') ? (
             <th scope="col" className={headerCell}>
-              Alerts
+              Flags
             </th>
           ) : null}
           {showColumn('actions') ? (
-            <th scope="col" className={`${headerCell} f-text-right`}>
+            <th scope="col" className={`${headerCell} ${columnWidth('actions')} f-text-right`}>
               Actions
             </th>
           ) : null}
@@ -107,17 +113,27 @@ export function StagingQueueTable({
             key={row.id}
             className={`${operationsVisual.table.row} ${row.isHighValue ? operationsVisual.table.highValueRow : 'f-bg-white'}`}
           >
-            {showColumn('stagingId') ? (
+            {showColumn('donor') ? (
               <td className={dataCell}>
-                <code className="f-inline-flex f-font-mono f-text-xs f-bg-slate-100 f-text-slate-700 f-rounded f-px-2 f-py-0.5">
-                  {row.id}
-                </code>
+                <div className="f-flex f-items-center f-gap-2 f-min-w-0">
+                  <span className="f-truncate">{row.donorSummary}</span>
+                  <span
+                    className={
+                      row.donorStateTone === 'success'
+                        ? 'f-badge f-bg-emerald-100 f-text-emerald-800'
+                        : row.donorStateTone === 'warning'
+                          ? 'f-badge f-bg-amber-100 f-text-amber-800'
+                          : 'f-badge f-bg-slate-100 f-text-slate-700'
+                    }
+                  >
+                    {row.donorStateLabel}
+                  </span>
+                </div>
               </td>
             ) : null}
-            {showColumn('donor') ? <td className={dataCell}>{row.donorSummary}</td> : null}
             {showColumn('amount') ? (
               <td className={dataCell}>
-                <div className="f-flex f-items-center f-gap-2 f-flex-wrap">
+                <div className="f-flex f-items-center f-gap-2 f-whitespace-nowrap">
                   <span className="f-font-semibold">{row.formattedAmount}</span>
                   {row.intentLabel ? (
                     <span className="f-badge f-bg-slate-100 f-text-slate-600 f-text-xs f-font-semibold">
@@ -127,54 +143,16 @@ export function StagingQueueTable({
                 </div>
               </td>
             ) : null}
-            {showColumn('updated') ? <td className={dataCell}>{row.formattedDate}</td> : null}
+            {showColumn('giftDate') ? (
+              <td className={`${dataCell} f-whitespace-nowrap`}>{row.formattedGiftDate}</td>
+            ) : null}
             {showColumn('eligibility') ? (
               <td className={dataCell}>
-                <div className="f-flex f-flex-col f-gap-1">
-                  <span className={statusToneClass(row.eligibilityMeta.tone)}>
-                    {row.eligibilityMeta.label}
+                <div className="f-flex f-items-center f-gap-2 f-min-w-0">
+                  <span className={statusToneClass(row.statusMeta.tone)}>
+                    {row.statusMeta.label}
                   </span>
-                  {row.eligibilityMeta.label === 'Process failed' && row.errorDetail ? (
-                    <span className={statusToneClass('danger')}>
-                      {typeof row.errorDetail === 'string'
-                        ? row.errorDetail
-                        : JSON.stringify(row.errorDetail)}
-                    </span>
-                  ) : null}
-                  {row.blockerLabels.length > 0 ? (
-                    <span className="f-text-xs f-text-slate-600">
-                      Blockers: {row.blockerLabels.slice(0, 2).join(', ')}
-                      {row.blockerLabels.length > 2
-                        ? ` +${row.blockerLabels.length - 2} more`
-                        : ''}
-                    </span>
-                  ) : null}
-                  {row.warningLabels.length > 0 ? (
-                    <span className="f-text-xs f-text-slate-600">
-                      Warnings: {row.warningLabels.length}
-                    </span>
-                  ) : null}
-                  {row.identityConfidenceLabel ? (
-                    <span className="f-text-xs f-text-slate-500">
-                      {row.identityConfidenceLabel}
-                    </span>
-                  ) : null}
-                  {row.receiptMeta ? (
-                    <span
-                      className={statusToneClass(
-                        row.receiptMeta.tone === 'danger'
-                          ? 'danger'
-                          : row.receiptMeta.tone === 'warning'
-                            ? 'warning'
-                            : row.receiptMeta.tone === 'success'
-                              ? 'success'
-                              : 'info',
-                      )}
-                    >
-                      {row.receiptMeta.label}
-                      {row.receiptMeta.policy ? ` (${row.receiptMeta.policy})` : ''}
-                    </span>
-                  ) : null}
+                  <span className="f-truncate f-text-xs f-text-slate-600">{row.reviewSummary}</span>
                 </div>
               </td>
             ) : null}
@@ -183,29 +161,21 @@ export function StagingQueueTable({
                 <div className="f-flex f-items-center f-gap-2 f-flex-wrap">
                   <span>{row.intakeSource ?? '—'}</span>
                   {row.giftBatchId ? (
-                    <span className="f-badge f-bg-slate-200 f-text-ink">
+                    <button
+                      type="button"
+                      className="f-badge f-bg-slate-200 f-text-ink hover:f-bg-slate-300"
+                      onClick={() => onOpenBatch(row.giftBatchId!)}
+                    >
                       {row.giftBatchLabel ?? row.giftBatchId}
-                    </span>
+                    </button>
+                  ) : null}
+                  {row.recurringAgreementId ? (
+                    <span className="f-text-xs f-text-slate-500">Recurring</span>
+                  ) : null}
+                  {row.isHighValue ? (
+                    <span className="f-text-xs f-text-slate-500">High value</span>
                   ) : null}
                 </div>
-              </td>
-            ) : null}
-            {showColumn('alerts') ? (
-              <td className={dataCell}>
-                {row.alertFlags.length === 0 ? (
-                  '—'
-                ) : (
-                  <div className="f-flex f-flex-wrap f-gap-1.5">
-                    {row.alertFlags.map((alert) => (
-                      <span
-                        key={alert}
-                        className="f-inline-flex f-items-center f-rounded-full f-bg-amber-100 f-text-amber-800 f-text-xs f-font-medium f-px-2.5 f-py-0.5"
-                      >
-                        {alert}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </td>
             ) : null}
             {showColumn('actions') ? (
@@ -217,25 +187,7 @@ export function StagingQueueTable({
                 >
                   Review
                 </button>
-                <button
-                  type="button"
-                  className="f-btn--ghost"
-                  onClick={() => onMarkReady(row.id)}
-                  disabled={processingIds[row.id] === 'mark-ready'}
-                >
-                  {processingIds[row.id] === 'mark-ready' ? 'Marking…' : 'Mark ready'}
-                </button>
-                {row.statusMeta.label === 'Ready to process' ? (
-                  <button
-                    type="button"
-                    className="f-btn--primary"
-                    onClick={() => onProcess(row.id)}
-                    disabled={processingIds[row.id] === 'process'}
-                  >
-                    {processingIds[row.id] === 'process' ? 'Processing…' : 'Process now'}
-                  </button>
-                ) : null}
-                {row.statusMeta.label === 'Process failed' ? (
+                {row.processingStatus === 'process_failed' ? (
                   <button
                     type="button"
                     className="f-btn--secondary"
@@ -244,7 +196,25 @@ export function StagingQueueTable({
                   >
                     Retry
                   </button>
-                ) : null}
+                ) : row.processingStatus === 'ready_for_process' ? (
+                  <button
+                    type="button"
+                    className="f-btn--primary"
+                    onClick={() => onProcess(row.id)}
+                    disabled={processingIds[row.id] === 'process'}
+                  >
+                    {processingIds[row.id] === 'process' ? 'Processing…' : 'Process now'}
+                  </button>
+                ) : row.processingStatus === 'processed' ? null : (
+                  <button
+                    type="button"
+                    className="f-btn--ghost"
+                    onClick={() => onMarkReady(row.id)}
+                    disabled={processingIds[row.id] === 'mark-ready'}
+                  >
+                    {processingIds[row.id] === 'mark-ready' ? 'Marking…' : 'Mark ready'}
+                  </button>
+                )}
               </RowActionCell>
             ) : null}
           </tr>
