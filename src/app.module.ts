@@ -15,6 +15,7 @@ import { OpportunityModule } from './opportunity/opportunity.module';
 import { CompanyModule } from './company/company.module';
 import { GiftPayoutModule } from './gift-payout/gift-payout.module';
 import { GiftBatchModule } from './gift-batch/gift-batch.module';
+import { FundModule } from './fund/fund.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { GiftBatchModule } from './gift-batch/gift-batch.module';
     CompanyModule,
     GiftPayoutModule,
     GiftBatchModule,
+    FundModule,
   ],
   controllers: [HealthController],
   providers: [],

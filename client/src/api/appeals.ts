@@ -16,6 +16,7 @@ const toMoneyValue = (value: unknown): MoneyValue | undefined => {
   }
 
   const rawValue = value.value;
+  const rawAmountMicros = value.amountMicros;
   const rawCurrency = value.currencyCode ?? value.currency;
 
   const numeric =
@@ -23,6 +24,10 @@ const toMoneyValue = (value: unknown): MoneyValue | undefined => {
       ? rawValue
       : typeof rawValue === 'string'
         ? Number.parseFloat(rawValue)
+        : typeof rawAmountMicros === 'number'
+          ? rawAmountMicros / 1_000_000
+          : typeof rawAmountMicros === 'string'
+            ? Number.parseFloat(rawAmountMicros) / 1_000_000
         : undefined;
 
   if (numeric === undefined || Number.isNaN(numeric)) {
@@ -45,6 +50,7 @@ export interface AppealRecord {
   name?: string;
   description?: string | null;
   appealType?: string | null;
+  defaultFundId?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   goalAmount?: MoneyValue | null;
@@ -68,6 +74,7 @@ const toAppealRecord = (value: unknown): AppealRecord | undefined => {
     name: typeof value.name === 'string' ? value.name : undefined,
     description: typeof value.description === 'string' ? value.description : null,
     appealType: typeof value.appealType === 'string' ? value.appealType : undefined,
+    defaultFundId: typeof value.defaultFundId === 'string' ? value.defaultFundId : null,
     startDate: typeof value.startDate === 'string' ? value.startDate : null,
     endDate: typeof value.endDate === 'string' ? value.endDate : null,
     goalAmount: toMoneyValue(value.goalAmount) ?? null,
@@ -159,6 +166,7 @@ export interface AppealCreateRequest {
   name: string;
   description?: string;
   appealType?: string;
+  defaultFundId?: string;
   startDate?: string;
   endDate?: string;
   goalAmount?: MoneyInput | null;
