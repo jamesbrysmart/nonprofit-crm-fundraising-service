@@ -118,7 +118,9 @@ export const ensureCreateFundResponse = (body: unknown): void => {
 
   const createFund = body.data.createFund;
   if (!isPlainObject(createFund) || typeof createFund.id !== 'string') {
-    throw new BadRequestException('unexpected Twenty response (missing createFund)');
+    throw new BadRequestException(
+      'unexpected Twenty response (missing createFund)',
+    );
   }
 };
 
@@ -151,6 +153,8 @@ export const ensureUpdateFundResponse = (body: unknown): void => {
 
   const updateFund = body.data.updateFund;
   if (!isPlainObject(updateFund) || typeof updateFund.id !== 'string') {
-    throw new BadRequestException('unexpected Twenty response (missing updateFund)');
+    throw new BadRequestException(
+      'unexpected Twenty response (missing updateFund)',
+    );
   }
 };

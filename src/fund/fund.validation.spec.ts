@@ -6,7 +6,9 @@ import {
 describe('fund.validation', () => {
   describe('validateCreateFundPayload', () => {
     it('requires a name', () => {
-      expect(() => validateCreateFundPayload({})).toThrow('name must be a string');
+      expect(() => validateCreateFundPayload({})).toThrow(
+        'name must be a string',
+      );
       expect(() => validateCreateFundPayload({ name: '   ' })).toThrow(
         'name is required',
       );
