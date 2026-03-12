@@ -13,6 +13,12 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   minute: '2-digit',
 });
 
+const shortDateFormatter = new Intl.DateTimeFormat(undefined, {
+  year: '2-digit',
+  month: 'short',
+  day: '2-digit',
+});
+
 const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
 export const HIGH_VALUE_THRESHOLD = 100000;
@@ -25,9 +31,11 @@ const intentLabels: Record<string, string> = {
 };
 
 export type QueueRow = GiftStagingListItem & {
-  formattedDate: string;
+  formattedGiftDate: string;
   formattedAmount: string;
   donorSummary: string;
+  donorStateLabel: string;
+  donorStateTone: 'info' | 'success' | 'warning';
   giftBatchLabel?: string;
   dedupeStatusMeta: { label: string; tone: 'info' | 'success' | 'warning' };
   statusMeta: { label: string; tone: StagingStatusTone };
@@ -43,6 +51,7 @@ export type QueueRow = GiftStagingListItem & {
   warningLabels: string[];
   identityConfidenceLabel?: string | null;
   isLowIdentityConfidence: boolean;
+  reviewSummary: string;
   receiptMeta?: {
     label: string;
     tone: 'info' | 'success' | 'warning' | 'danger';
@@ -58,11 +67,16 @@ export function mapQueueRows(items: GiftStagingListItem[]): QueueRow[] {
     const identityConfidenceLabel = getIdentityConfidenceLabel(
       diagnostics.identityConfidence,
     );
+    const receiptMeta = formatReceiptStatus(item);
     return {
       ...item,
-      formattedDate: formatDate(item.updatedAt ?? item.createdAt),
+      formattedGiftDate: item.giftDate
+        ? formatShortDate(item.giftDate)
+        : formatDate(item.updatedAt ?? item.createdAt),
       formattedAmount: formatAmount(item),
       donorSummary: resolveDonor(item),
+      donorStateLabel: getDonorStateLabel(item),
+      donorStateTone: getDonorStateTone(item),
       dedupeStatusMeta: formatDedupeStatus(item.dedupeStatus),
       statusMeta: getProcessingStatusMeta(item),
       eligibilityMeta: getEligibilityMeta(item, diagnostics),
@@ -81,7 +95,8 @@ export function mapQueueRows(items: GiftStagingListItem[]): QueueRow[] {
       warningLabels: diagnostics.warnings,
       identityConfidenceLabel,
       isLowIdentityConfidence: diagnostics.isLowIdentityConfidence,
-      receiptMeta: formatReceiptStatus(item),
+      reviewSummary: getReviewSummary(item, diagnostics, identityConfidenceLabel, receiptMeta),
+      receiptMeta,
     };
   });
 }
@@ -102,7 +117,7 @@ function getProcessingStatusMeta(
   }
 
   if (processingStatus === 'ready_for_process') {
-    return { label: 'Ready to process', tone: 'info' };
+    return { label: 'Ready', tone: 'success' };
   }
 
   const needsValidation = validationStatus !== 'passed';
@@ -112,7 +127,7 @@ function getProcessingStatusMeta(
     return { label: 'Needs review', tone: 'warning' };
   }
 
-  return { label: 'Pending', tone: 'info' };
+  return { label: 'Needs review', tone: 'warning' };
 }
 
 function getEligibilityMeta(
@@ -188,6 +203,17 @@ export function formatDate(value?: string): string {
   return dateFormatter.format(date);
 }
 
+function formatShortDate(value?: string): string {
+  if (!value) {
+    return '—';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return shortDateFormatter.format(date);
+}
+
 function formatAmount(item: GiftStagingListItem): string {
   if (typeof item.amountMicros !== 'number') {
     return '—';
@@ -235,19 +261,92 @@ function resolveDonor(item: GiftStagingListItem): string {
     segments.push(`<${email}>`);
   }
 
-  if (item.donorId) {
-    if (segments.length > 0) {
-      segments.push(`ID ${item.donorId}`);
-    } else {
-      segments.push(`Linked donor (${item.donorId})`);
-    }
-  }
-
   if (segments.length === 0) {
-    return 'Pending donor resolution';
+    return item.donorId ? 'Existing donor' : 'No donor details';
   }
 
   return segments.join(' · ');
+}
+
+function getDonorStateLabel(item: GiftStagingListItem): string {
+  if (item.donorId) {
+    return 'Linked';
+  }
+  if ((item.dedupeStatus ?? '').toLowerCase() === 'needs_review') {
+    return 'Review match';
+  }
+  return 'Unlinked';
+}
+
+function getDonorStateTone(item: GiftStagingListItem): 'info' | 'success' | 'warning' {
+  if (item.donorId) {
+    return 'success';
+  }
+  if ((item.dedupeStatus ?? '').toLowerCase() === 'needs_review') {
+    return 'warning';
+  }
+  return 'info';
+}
+
+function getReviewSummary(
+  item: GiftStagingListItem,
+  diagnostics: ReturnType<typeof getProcessingDiagnosticsDisplay>,
+  identityConfidenceLabel?: string | null,
+  receiptMeta?: {
+    label: string;
+    tone: 'info' | 'success' | 'warning' | 'danger';
+    policy?: string;
+  },
+): string {
+  if ((item.processingStatus ?? '').toLowerCase() === 'process_failed') {
+    if (typeof item.errorDetail === 'string' && item.errorDetail.trim().length > 0) {
+      return item.errorDetail.trim();
+    }
+    return 'Previous processing attempt failed';
+  }
+
+  if ((item.processingStatus ?? '').toLowerCase() === 'processed') {
+    return 'Already processed';
+  }
+
+  if ((item.processingStatus ?? '').toLowerCase() === 'ready_for_process') {
+    return 'Reviewed and ready for batch processing';
+  }
+
+  const reasons: string[] = [];
+
+  if (!item.donorId) {
+    reasons.push('Donor unresolved');
+  }
+
+  if ((item.dedupeStatus ?? '').toLowerCase() === 'needs_review') {
+    reasons.push('Possible duplicate donor');
+  }
+
+  reasons.push(...diagnostics.blockers);
+
+  if (diagnostics.warnings.length > 0) {
+    reasons.push(diagnostics.warnings[0]);
+  }
+
+  if (diagnostics.isLowIdentityConfidence && identityConfidenceLabel) {
+    reasons.push(identityConfidenceLabel.replace(/^Identity:\s*/i, ''));
+  }
+
+  if (receiptMeta && (receiptMeta.tone === 'warning' || receiptMeta.tone === 'danger')) {
+    reasons.push(receiptMeta.label);
+  }
+
+  const uniqueReasons = Array.from(
+    new Set(reasons.map((reason) => reason.trim()).filter((reason) => reason.length > 0)),
+  );
+
+  if (uniqueReasons.length === 0) {
+    return 'Review before batch processing';
+  }
+
+  const [firstReason, ...remaining] = uniqueReasons;
+  return remaining.length > 0 ? `${firstReason} +${remaining.length} more` : firstReason;
 }
 
 export type DuplicateStatusMeta = { label: string; tone: 'info' | 'success' | 'warning' };

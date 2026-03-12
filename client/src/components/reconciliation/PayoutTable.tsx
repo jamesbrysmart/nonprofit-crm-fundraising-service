@@ -5,6 +5,7 @@ interface PayoutTableProps {
   loading: boolean;
   error: string | null;
   onSelect: (payout: GiftPayoutRecord) => void;
+  emptyMessage?: string;
 }
 
 const formatCurrency = (value?: number, currencyCode?: string): string => {
@@ -40,7 +41,13 @@ const toMatchedNet = (payout: GiftPayoutRecord): number | undefined => {
   return gross - fee;
 };
 
-export function PayoutTable({ payouts, loading, error, onSelect }: PayoutTableProps): JSX.Element {
+export function PayoutTable({
+  payouts,
+  loading,
+  error,
+  onSelect,
+  emptyMessage = 'No payouts found.',
+}: PayoutTableProps): JSX.Element {
   if (loading) {
     return (
       <div className="f-rounded-lg f-border f-border-slate-200 f-bg-white f-text-sm f-text-slate-600 f-p-4">
@@ -60,7 +67,7 @@ export function PayoutTable({ payouts, loading, error, onSelect }: PayoutTablePr
   if (payouts.length === 0) {
     return (
       <div className="f-rounded-lg f-border f-border-slate-200 f-bg-white f-text-sm f-text-slate-600 f-p-4">
-        No payouts found.
+        {emptyMessage}
       </div>
     );
   }

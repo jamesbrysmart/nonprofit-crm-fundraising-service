@@ -45,3 +45,11 @@ export function fallbackCompanyDisplay(id: string): DonorDisplay {
     type: 'company',
   };
 }
+
+export function fallbackLinkedDonorDisplay(id: string): DonorDisplay {
+  return {
+    id,
+    displayName: 'Linked donor record',
+    type: 'person',
+  };
+}

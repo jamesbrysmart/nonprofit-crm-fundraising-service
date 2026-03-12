@@ -18,6 +18,8 @@ import {
   searchOpportunities,
 } from '../api';
 import { useAppealOptions } from './useAppealOptions';
+import { useDonorSearch } from './useDonorSearch';
+import { useFundOptions } from './useFundOptions';
 import {
   DuplicateTier,
   buildDuplicateLookupPayload,
@@ -36,6 +38,7 @@ export interface GiftFormState {
   contactFirstName: string;
   contactLastName: string;
   contactEmail: string;
+  fundId: string;
   appealId: string;
   giftIntent: GiftIntentOption;
   opportunityId: string;
@@ -68,6 +71,7 @@ export const createDefaultGiftFormState = (): GiftFormState => ({
   contactFirstName: '',
   contactLastName: '',
   contactEmail: '',
+  fundId: '',
   appealId: '',
   giftIntent: 'standard',
   opportunityId: '',
@@ -108,11 +112,7 @@ export function useManualGiftEntryController() {
   const [batchLoading, setBatchLoading] = useState(false);
   const [batchError, setBatchError] = useState<string | null>(null);
   const duplicateLookupTimeout = useRef<number | undefined>(undefined);
-  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searchResults, setSearchResults] = useState<PersonDuplicate[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const donorSearch = useDonorSearch();
   const isOrganisationFlow =
     formState.giftIntent === 'grant' || formState.giftIntent === 'corporateInKind';
 
@@ -121,19 +121,14 @@ export function useManualGiftEntryController() {
     loading: appealsLoading,
     error: appealLoadError,
   } = useAppealOptions();
+  const {
+    options: fundOptions,
+    loading: fundsLoading,
+    error: fundLoadError,
+  } = useFundOptions();
 
-  const openSearchModal = useCallback(() => {
-    setIsSearchModalOpen(true);
-    setSearchTerm('');
-    setSearchResults([]);
-    setSearchError(null);
-    setSearchLoading(false);
-  }, []);
-
-  const closeSearchModal = useCallback(() => {
-    setIsSearchModalOpen(false);
-    setSearchLoading(false);
-  }, []);
+  const openSearchModal = donorSearch.open;
+  const closeSearchModal = donorSearch.close;
 
   useEffect(() => {
     if (isOrganisationFlow) {
@@ -163,54 +158,18 @@ export function useManualGiftEntryController() {
 
   const handleSearchSubmit = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      const trimmed = searchTerm.trim();
-
-      let firstName = formState.contactFirstName.trim();
-      let lastName = formState.contactLastName.trim();
-      let email = formState.contactEmail.trim();
-
-      if (trimmed.length > 0) {
-        if (trimmed.includes('@')) {
-          email = trimmed;
-        } else {
-          const parts = trimmed.split(/\s+/);
-          if (parts.length === 1) {
-            firstName = parts[0];
-          } else {
-            firstName = parts[0];
-            lastName = parts.slice(1).join(' ');
-          }
-        }
-      }
-
-      if (firstName.length < 2 || lastName.length < 2) {
-        setSearchError('Provide at least a first and last name, or include an email address.');
-        setSearchResults([]);
-        return;
-      }
-
-      setSearchLoading(true);
-      setSearchError(null);
-      try {
-        const matches = await findPersonDuplicates({
-          firstName,
-          lastName,
-          email: email && email.length > 0 ? email : undefined,
-          depth: 1,
-        });
-        setSearchResults(matches);
-        if (matches.length === 0) {
-          setSearchError('No donors found for that search.');
-        }
-      } catch (error) {
-        setSearchResults([]);
-        setSearchError(error instanceof Error ? error.message : 'Search failed.');
-      } finally {
-        setSearchLoading(false);
-      }
+      await donorSearch.search(event, {
+        firstName: formState.contactFirstName,
+        lastName: formState.contactLastName,
+        email: formState.contactEmail,
+      });
     },
-    [formState.contactEmail, formState.contactFirstName, formState.contactLastName, searchTerm],
+    [
+      donorSearch,
+      formState.contactEmail,
+      formState.contactFirstName,
+      formState.contactLastName,
+    ],
   );
 
   useEffect(() => {
@@ -757,6 +716,7 @@ export function useManualGiftEntryController() {
       });
       setFormState((prev) => ({
         ...createDefaultGiftFormState(),
+        fundId: prev.fundId,
         appealId: prev.appealId,
         giftIntent: prev.giftIntent,
       }));
@@ -923,13 +883,13 @@ export function useManualGiftEntryController() {
       return undefined;
     }
     const merged: Record<string, DonorDisplay> = {};
-    for (const candidate of duplicateMatches.concat(searchResults)) {
+    for (const candidate of duplicateMatches.concat(donorSearch.results)) {
       if (candidate?.id) {
         merged[candidate.id] = personDuplicateToDisplay(candidate);
       }
     }
     return merged[selectedDuplicateId];
-  }, [duplicateMatches, searchResults, selectedDuplicateId]);
+  }, [donorSearch.results, duplicateMatches, selectedDuplicateId]);
 
   const selectedOpportunity = useMemo(() => {
     if (!formState.opportunityId) {
@@ -951,6 +911,9 @@ export function useManualGiftEntryController() {
     appealOptions,
     appealsLoading,
     appealLoadError,
+    fundOptions,
+    fundsLoading,
+    fundLoadError,
     showDuplicates,
     duplicateLookupError,
     classifiedDuplicates,
@@ -973,11 +936,11 @@ export function useManualGiftEntryController() {
     companyResults,
     companyLookupBusy,
     companyLookupError,
-    isSearchModalOpen,
-    searchTerm,
-    searchResults,
-    searchLoading,
-    searchError,
+    isSearchModalOpen: donorSearch.isOpen,
+    searchTerm: donorSearch.searchTerm,
+    searchResults: donorSearch.results,
+    searchLoading: donorSearch.loading,
+    searchError: donorSearch.error,
     giftLink,
     batchOptions,
     batchLoading,
@@ -997,7 +960,7 @@ export function useManualGiftEntryController() {
     handleCreateWithNewContact,
     openSearchModal,
     closeSearchModal,
-    setSearchTerm,
+    setSearchTerm: donorSearch.setSearchTerm,
     handleSearchSubmit,
     setOpportunitySearchTerm,
     handleSelectOpportunity,

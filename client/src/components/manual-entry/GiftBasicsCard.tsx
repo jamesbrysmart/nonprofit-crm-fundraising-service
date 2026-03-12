@@ -3,11 +3,12 @@ import { SectionHeader } from '../common/SectionHeader';
 
 export function GiftBasicsCard({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <div className="f-card f-p-5 f-space-y-4">
+    <div className="f-card f-p-4 f-space-y-3">
       <SectionHeader
-        eyebrow="Section 3"
+        eyebrow="Gift"
         title="Gift basics"
-        description="Amount, date, and coding details for this donation."
+        description="Amount, date, and coding."
+        compact
       />
       {children}
     </div>

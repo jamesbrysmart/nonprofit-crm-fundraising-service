@@ -9,6 +9,7 @@ export interface AppealWritePayload extends Record<string, unknown> {
   name?: string;
   description?: string | null;
   appealType?: string | null;
+  defaultFundId?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   goalAmount?: CurrencyAmount | null;
@@ -216,6 +217,9 @@ const normalizeAppealPayload = (
   }
 
   normalizeOptionalString(result, 'description', payload.description, {
+    allowNull: true,
+  });
+  normalizeOptionalString(result, 'defaultFundId', payload.defaultFundId, {
     allowNull: true,
   });
 

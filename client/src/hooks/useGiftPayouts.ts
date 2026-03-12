@@ -5,6 +5,7 @@ export interface GiftPayoutFilters {
   statuses?: string[];
   sourceSystems?: string[];
   search?: string;
+  sort?: string;
 }
 
 interface UseGiftPayoutsResult {
@@ -26,6 +27,7 @@ export function useGiftPayouts(filters: GiftPayoutFilters = {}): UseGiftPayoutsR
     ? filters.sourceSystems.join('|')
     : 'all';
   const searchKey = typeof filters.search === 'string' ? filters.search.trim() : '';
+  const sortKey = typeof filters.sort === 'string' ? filters.sort.trim() : 'depositDate:desc';
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh' = 'initial') => {
@@ -39,7 +41,7 @@ export function useGiftPayouts(filters: GiftPayoutFilters = {}): UseGiftPayoutsR
       try {
         const response = await fetchGiftPayouts({
           limit: 50,
-          sort: 'depositDate:desc',
+          sort: filters.sort ?? 'depositDate:desc',
           statuses: filters.statuses,
           sourceSystems: filters.sourceSystems,
           search: filters.search,
@@ -57,7 +59,7 @@ export function useGiftPayouts(filters: GiftPayoutFilters = {}): UseGiftPayoutsR
         }
       }
     },
-    [statusesKey, sourcesKey, searchKey],
+    [statusesKey, sourcesKey, searchKey, sortKey],
   );
 
   useEffect(() => {

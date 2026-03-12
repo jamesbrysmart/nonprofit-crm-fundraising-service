@@ -2,6 +2,7 @@
 /dist
 /node_modules
 /build
+/storybook-static
 
 # Logs
 logs

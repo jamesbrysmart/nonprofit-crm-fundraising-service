@@ -21,6 +21,9 @@ export function ManualGiftEntry(): JSX.Element {
     appealOptions,
     appealsLoading,
     appealLoadError,
+    fundOptions,
+    fundsLoading,
+    fundLoadError,
     showDuplicates,
     duplicateLookupError,
     classifiedDuplicates,
@@ -89,6 +92,7 @@ export function ManualGiftEntry(): JSX.Element {
       amount: 'amountValue',
       currency: 'currencyCode',
       date: 'giftDate',
+      fundId: 'fundId',
       appealId: 'appealId',
     };
     const targetName = mapping[field as string];
@@ -132,11 +136,11 @@ export function ManualGiftEntry(): JSX.Element {
     : 'Select a donor to surface related opportunities.';
 
   return (
-    <div className="f-space-y-6">
-      <form onSubmit={handleSubmit} className="f-space-y-6">
+    <div className="f-space-y-4">
+      <form onSubmit={handleSubmit} className="f-space-y-4">
         <fieldset
           disabled={status.state === 'submitting'}
-          className="f-space-y-6 f-border-0 f-p-0 f-m-0"
+          className="f-space-y-4 f-border-0 f-p-0 f-m-0"
         >
           <GiftTypeCard>
             <div className="f-field">
@@ -259,14 +263,18 @@ export function ManualGiftEntry(): JSX.Element {
                 amount: formState.amountValue,
                 currency: formState.currencyCode,
                 date: formState.giftDate,
+                fundId: formState.fundId,
                 appealId: formState.appealId,
               }}
               onChange={handleDetailsChange}
+              fundOptions={fundOptions}
+              fundsLoading={fundsLoading}
+              fundsError={fundLoadError}
               appealOptions={appealOptions}
               appealsLoading={appealsLoading}
               appealsError={appealLoadError}
               disabled={status.state === 'submitting'}
-              showFund={false}
+              showFund
               showOpportunity={false}
               showIntent={false}
               showNotes={false}
@@ -407,7 +415,7 @@ export function ManualGiftEntry(): JSX.Element {
               </div>
             ) : null}
           </GiftBasicsCard>
-          <RecurringAssociationsCard>
+          <RecurringAssociationsCard isActive={isRecurring}>
             <RecurringAgreementSelector
               isRecurring={isRecurring}
               onToggleRecurring={handleToggleRecurring}

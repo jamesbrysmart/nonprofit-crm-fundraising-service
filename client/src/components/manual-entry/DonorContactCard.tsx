@@ -10,13 +10,13 @@ interface DonorContactCardProps {
 
 export function DonorContactCard({
   children,
-  eyebrow = 'Section 2',
+  eyebrow,
   title = 'Donor & contact',
-  description = 'Capture contact details, confirm duplicates, and search the directory.',
+  description = 'Capture contact details and confirm the donor.',
 }: DonorContactCardProps): JSX.Element {
   return (
-    <div className="f-card f-p-5 f-space-y-4">
-      <SectionHeader eyebrow={eyebrow} title={title} description={description} />
+    <div className="f-card f-p-4 f-space-y-3">
+      <SectionHeader eyebrow={eyebrow} title={title} description={description} compact />
       {children}
     </div>
   );

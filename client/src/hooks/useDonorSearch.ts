@@ -21,10 +21,12 @@ export function useDonorSearch() {
     setLoading(false);
   }, []);
 
-  const search = useCallback(
-    async (event: React.FormEvent<HTMLFormElement>, context?: { firstName?: string; lastName?: string; email?: string }) => {
-      event.preventDefault();
-      const trimmed = searchTerm.trim();
+  const runSearch = useCallback(
+    async (
+      rawSearchTerm: string,
+      context?: { firstName?: string; lastName?: string; email?: string },
+    ) => {
+      const trimmed = rawSearchTerm.trim();
 
       let firstName = context?.firstName ?? '';
       let lastName = context?.lastName ?? '';
@@ -85,7 +87,34 @@ export function useDonorSearch() {
         setLoading(false);
       }
     },
-    [searchTerm],
+    [],
+  );
+
+  const search = useCallback(
+    async (
+      event: React.FormEvent<HTMLFormElement>,
+      context?: { firstName?: string; lastName?: string; email?: string },
+    ) => {
+      event.preventDefault();
+      await runSearch(searchTerm, context);
+    },
+    [runSearch, searchTerm],
+  );
+
+  const openWithSearch = useCallback(
+    async (context?: { firstName?: string; lastName?: string; email?: string }) => {
+      const prefill =
+        `${context?.firstName ?? ''} ${context?.lastName ?? ''}`.trim() ||
+        context?.email?.trim() ||
+        '';
+      setIsOpen(true);
+      setSearchTerm(prefill);
+      setResults([]);
+      setError(null);
+      setLoading(false);
+      await runSearch(prefill, context);
+    },
+    [runSearch],
   );
 
   return {
@@ -98,5 +127,6 @@ export function useDonorSearch() {
     close,
     setSearchTerm,
     search,
+    openWithSearch,
   };
 }

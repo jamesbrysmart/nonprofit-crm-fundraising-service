@@ -253,6 +253,13 @@ export type GiftBatchProcessRunStatus =
   | 'completed_with_errors'
   | 'failed';
 
+export type GiftBatchDonorMatchRunStatus =
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'completed_with_errors'
+  | 'failed';
+
 export type GiftBatchProcessOutcomeKind = 'processed' | 'deferred' | 'error';
 
 export interface GiftBatchProcessOutcome {
@@ -277,6 +284,43 @@ export interface GiftBatchProcessRunSnapshot {
     remaining: number;
   };
   outcomes: GiftBatchProcessOutcome[];
+}
+
+export type GiftBatchDonorMatchOutcomeStatus =
+  | 'already_resolved'
+  | 'auto_linked'
+  | 'partial_match_review'
+  | 'no_match'
+  | 'insufficient_identity'
+  | 'error'
+  | 'created_donor';
+
+export interface GiftBatchDonorMatchOutcome {
+  stagingId: string;
+  status: GiftBatchDonorMatchOutcomeStatus;
+  reason?: string;
+  matchedDonorId?: string;
+  candidateDonorIds?: string[];
+}
+
+export interface GiftBatchDonorMatchRunSnapshot {
+  runId: string;
+  batchId: string;
+  status: GiftBatchDonorMatchRunStatus;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+  progress: {
+    totalCandidates: number;
+    attempted: number;
+    resolved: number;
+    reviewRequired: number;
+    noMatch: number;
+    insufficientIdentity: number;
+    errors: number;
+    remaining: number;
+  };
+  outcomes: GiftBatchDonorMatchOutcome[];
 }
 
 const toProcessOutcome = (value: unknown): GiftBatchProcessOutcome | undefined => {
@@ -347,7 +391,97 @@ const toProcessRunSnapshot = (
   };
 };
 
+const toDonorMatchOutcome = (
+  value: unknown,
+): GiftBatchDonorMatchOutcome | undefined => {
+  if (!isPlainObject(value) || typeof value.stagingId !== 'string') {
+    return undefined;
+  }
+  const statusRaw = value.status;
+  if (
+    statusRaw !== 'already_resolved' &&
+    statusRaw !== 'auto_linked' &&
+    statusRaw !== 'partial_match_review' &&
+    statusRaw !== 'no_match' &&
+    statusRaw !== 'insufficient_identity' &&
+    statusRaw !== 'error' &&
+    statusRaw !== 'created_donor'
+  ) {
+    return undefined;
+  }
+  const candidateDonorIds = Array.isArray(value.candidateDonorIds)
+    ? value.candidateDonorIds.filter((entry): entry is string => typeof entry === 'string')
+    : undefined;
+
+  return {
+    stagingId: value.stagingId,
+    status: statusRaw,
+    reason: typeof value.reason === 'string' ? value.reason : undefined,
+    matchedDonorId:
+      typeof value.matchedDonorId === 'string' ? value.matchedDonorId : undefined,
+    candidateDonorIds:
+      candidateDonorIds && candidateDonorIds.length > 0 ? candidateDonorIds : undefined,
+  };
+};
+
+const toDonorMatchRunSnapshot = (
+  value: unknown,
+): GiftBatchDonorMatchRunSnapshot | undefined => {
+  if (!isPlainObject(value)) {
+    return undefined;
+  }
+  if (typeof value.runId !== 'string' || typeof value.batchId !== 'string') {
+    return undefined;
+  }
+
+  const status = value.status;
+  if (
+    status !== 'queued' &&
+    status !== 'running' &&
+    status !== 'completed' &&
+    status !== 'completed_with_errors' &&
+    status !== 'failed'
+  ) {
+    return undefined;
+  }
+
+  const progressRaw = value.progress;
+  if (!isPlainObject(progressRaw)) {
+    return undefined;
+  }
+
+  const outcomes = Array.isArray(value.outcomes)
+    ? value.outcomes
+        .map((entry) => toDonorMatchOutcome(entry))
+        .filter((entry): entry is GiftBatchDonorMatchOutcome => Boolean(entry))
+    : [];
+
+  return {
+    runId: value.runId,
+    batchId: value.batchId,
+    status,
+    createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',
+    startedAt: typeof value.startedAt === 'string' ? value.startedAt : undefined,
+    finishedAt: typeof value.finishedAt === 'string' ? value.finishedAt : undefined,
+    progress: {
+      totalCandidates: toNumber(progressRaw.totalCandidates) ?? 0,
+      attempted: toNumber(progressRaw.attempted) ?? 0,
+      resolved: toNumber(progressRaw.resolved) ?? 0,
+      reviewRequired: toNumber(progressRaw.reviewRequired) ?? 0,
+      noMatch: toNumber(progressRaw.noMatch) ?? 0,
+      insufficientIdentity: toNumber(progressRaw.insufficientIdentity) ?? 0,
+      errors: toNumber(progressRaw.errors) ?? 0,
+      remaining: toNumber(progressRaw.remaining) ?? 0,
+    },
+    outcomes,
+  };
+};
+
 export interface StartGiftBatchProcessRunRequest {
+  maxRows?: number;
+}
+
+export interface StartGiftBatchDonorMatchRunRequest {
   maxRows?: number;
 }
 
@@ -379,6 +513,38 @@ export async function fetchGiftBatchProcessRun(
   const snapshot = toProcessRunSnapshot(response);
   if (!snapshot) {
     throw new Error('Invalid batch process run status response');
+  }
+  return snapshot;
+}
+
+export async function startGiftBatchDonorMatchRun(
+  batchId: string,
+  payload: StartGiftBatchDonorMatchRunRequest = {},
+): Promise<GiftBatchDonorMatchRunSnapshot> {
+  const response = await fetchJson<unknown>(
+    `/api/fundraising/gift-batches/${encodeURIComponent(batchId)}/donor-match`,
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
+  const snapshot = toDonorMatchRunSnapshot(response);
+  if (!snapshot) {
+    throw new Error('Invalid batch donor-match run response');
+  }
+  return snapshot;
+}
+
+export async function fetchGiftBatchDonorMatchRun(
+  batchId: string,
+  runId: string,
+): Promise<GiftBatchDonorMatchRunSnapshot> {
+  const response = await fetchJson<unknown>(
+    `/api/fundraising/gift-batches/${encodeURIComponent(batchId)}/donor-match/${encodeURIComponent(runId)}`,
+  );
+  const snapshot = toDonorMatchRunSnapshot(response);
+  if (!snapshot) {
+    throw new Error('Invalid batch donor-match run status response');
   }
   return snapshot;
 }
