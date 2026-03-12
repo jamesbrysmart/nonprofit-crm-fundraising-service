@@ -297,8 +297,13 @@ export function HouseholdManager(): JSX.Element {
         throw new Error('Add at least one pending member before creating a household.');
       }
 
+      const householdName = createName.trim();
+      if (householdName.length === 0) {
+        throw new Error('Household name is required.');
+      }
+
       const payload: Record<string, unknown> = {
-        name: createName.trim(),
+        name: householdName,
       };
 
       const primaryMember = pendingMembers.find((member) => member.id === primaryPendingId);
@@ -324,10 +329,6 @@ export function HouseholdManager(): JSX.Element {
       const mailingAddress = mailingAddressFromForm(createAddress);
       if (mailingAddress) {
         payload.mailingAddress = mailingAddress;
-      }
-
-      if (payload.name.length === 0) {
-        throw new Error('Household name is required.');
       }
 
       const created = await createHousehold(payload);
