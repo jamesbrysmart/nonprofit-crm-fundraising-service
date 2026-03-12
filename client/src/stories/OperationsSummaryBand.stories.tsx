@@ -20,7 +20,7 @@ type SummaryBandStoryArgs = {
 };
 
 const meta: Meta<SummaryBandStoryArgs> = {
-  title: 'Patterns/Summary Band',
+  title: 'Patterns/Record Browser Shell/Summary and Scope',
   parameters: {
     layout: 'padded',
   },

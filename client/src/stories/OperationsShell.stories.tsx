@@ -10,7 +10,7 @@ import { InlineAlert } from '../components/ui/InlineAlert';
 import { MetricCard } from '../components/ui/MetricCard';
 
 const meta: Meta = {
-  title: 'Patterns/Queue + Drawer Shell',
+  title: 'Patterns/Record Browser Shell/Queue + Drawer Variant',
   parameters: {
     layout: 'fullscreen',
   },

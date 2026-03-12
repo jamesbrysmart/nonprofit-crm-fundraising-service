@@ -6,6 +6,8 @@ type SearchBarProps = {
   placeholder?: string;
   label?: string;
   className?: string;
+  compact?: boolean;
+  hideLabel?: boolean;
 };
 
 export function SearchBar({
@@ -14,16 +16,19 @@ export function SearchBar({
   placeholder = 'Search',
   label = 'Search',
   className,
+  compact = false,
+  hideLabel = false,
 }: SearchBarProps): JSX.Element {
   return (
     <div className={cn('f-field', className)}>
-      <label className="f-field-label">{label}</label>
+      <label className={hideLabel ? 'f-sr-only' : 'f-field-label'}>{label}</label>
       <input
         type="search"
-        className="f-input"
+        className={cn('f-input', compact && 'f-h-10')}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        aria-label={hideLabel ? label : undefined}
       />
     </div>
   );

@@ -15,7 +15,7 @@ export function RowActionCell({ children, className }: RowActionCellProps): JSX.
         className,
       )}
     >
-      <div className="f-flex f-flex-wrap f-justify-end f-gap-2">{children}</div>
+      <div className="f-flex f-flex-nowrap f-justify-end f-gap-2">{children}</div>
     </td>
   );
 }

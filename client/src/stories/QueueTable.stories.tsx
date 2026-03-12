@@ -4,7 +4,7 @@ import { RowActionCell } from '../components/ui/RowActionCell';
 import { statusToneClass } from '../components/gift-staging/queueStatusTone';
 
 const meta: Meta = {
-  title: 'Patterns/Queue Table',
+  title: 'Patterns/Record Browser Shell/Queue Table Example',
   parameters: {
     layout: 'padded',
   },

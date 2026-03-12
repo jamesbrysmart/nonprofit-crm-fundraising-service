@@ -19,7 +19,7 @@ type HouseholdDrawerArgs = {
 };
 
 const meta: Meta<HouseholdDrawerArgs> = {
-  title: 'Modules/Household Drawer',
+  title: 'Workflows/Household Drawer',
   parameters: {
     layout: 'padded',
   },
