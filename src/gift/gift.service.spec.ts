@@ -6,6 +6,8 @@ import * as giftValidation from './gift.validation';
 import type { GiftCreatePayload } from './gift.validation';
 import { NormalizedGiftCreatePayload } from './gift.types';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
+import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 import { PersonIdentityService } from '../identity-resolution/person-identity.service';
 
 type GiftCreateResponseWithDiagnostics = {
@@ -81,6 +83,19 @@ describe('GiftService - staging auto process', () => {
         (value: NormalizedGiftCreatePayload) => value,
       ),
     } as unknown as jest.Mocked<ReceiptPolicyService>;
+    const giftAidPolicyService = {
+      normalizeGiftAidCapture: jest.fn(
+        (value: NormalizedGiftCreatePayload) => value,
+      ),
+      applyGiftAidMetadata: jest.fn(
+        async (value: NormalizedGiftCreatePayload) => value,
+      ),
+    } as unknown as jest.Mocked<GiftAidPolicyService>;
+    const giftAidDeclarationService = {
+      ensureDeclarationForPayload: jest.fn(
+        async (value: NormalizedGiftCreatePayload) => value,
+      ),
+    } as unknown as jest.Mocked<GiftAidDeclarationService>;
     personIdentityService = {
       createPerson: jest.fn(),
       createPeopleBatch: jest.fn(),
@@ -96,6 +111,8 @@ describe('GiftService - staging auto process', () => {
       twentyApiService,
       giftStagingService,
       receiptPolicyService,
+      giftAidDeclarationService,
+      giftAidPolicyService,
       personIdentityService,
     );
 

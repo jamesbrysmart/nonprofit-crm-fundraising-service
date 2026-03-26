@@ -6,11 +6,13 @@ import {
 } from '@nestjs/common';
 import { CorrelationContractFailure } from '../twenty/correlation-contract.failure';
 import { TwentyApiService } from '../twenty/twenty-api.service';
+import type { MailingAddress } from '../common/mailing-address.types';
 
 export interface PersonIdentityInput {
   firstName?: string;
   lastName?: string;
   email?: string;
+  mailingAddress?: MailingAddress;
 }
 
 export interface ExistingPersonMatch {
@@ -57,6 +59,10 @@ export class PersonIdentityService {
       personPayload.emails = {
         primaryEmail: contact.email,
       };
+    }
+
+    if (contact.mailingAddress) {
+      personPayload.mailingAddress = contact.mailingAddress;
     }
 
     const response = await this.twentyApiService.request(
@@ -381,6 +387,7 @@ export class PersonIdentityService {
       firstName: this.normalizeOptionalString(contactInput.firstName),
       lastName: this.normalizeOptionalString(contactInput.lastName),
       email: this.normalizeOptionalString(contactInput.email),
+      mailingAddress: this.normalizeAddress(contactInput.mailingAddress),
     };
   }
 
@@ -416,6 +423,35 @@ export class PersonIdentityService {
     }
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : undefined;
+  }
+
+  private normalizeAddress(value: unknown): MailingAddress | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return undefined;
+    }
+
+    const address = value as Record<string, unknown>;
+    const normalized: MailingAddress = {};
+    for (const key of [
+      'line1',
+      'line2',
+      'city',
+      'region',
+      'postalCode',
+      'country',
+      'type',
+    ] as const) {
+      const raw = address[key];
+      if (typeof raw !== 'string') {
+        continue;
+      }
+      const trimmed = raw.trim();
+      if (trimmed.length > 0) {
+        normalized[key] = trimmed;
+      }
+    }
+
+    return Object.keys(normalized).length > 0 ? normalized : undefined;
   }
 
   private extractPersonId(response: unknown): string | undefined {

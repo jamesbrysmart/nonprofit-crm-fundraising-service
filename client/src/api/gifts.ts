@@ -24,6 +24,16 @@ export interface GiftCreatePayload {
   giftDate?: string;
   name?: string;
   giftBatchId?: string;
+  giftAidRequested?: boolean;
+  giftAidDeclarationCaptured?: boolean;
+  giftAidDeclarationDate?: string;
+  giftAidCoverageScope?: string;
+  giftAidDeclarationSource?: string;
+  giftAidTextVersion?: string;
+  giftAidStatus?: string;
+  giftAidReasonCode?: string;
+  giftAidDecisionSource?: string;
+  giftAidDeclarationId?: string;
   contact?: {
     firstName: string;
     lastName: string;

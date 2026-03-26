@@ -10,6 +10,8 @@ import { NormalizedGiftCreatePayload } from '../gift/gift.types';
 import { GiftService } from '../gift/gift.service';
 import { RecurringAgreementService } from '../recurring-agreement/recurring-agreement.service';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
+import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 
 describe('GiftStagingProcessingService (manual processing)', () => {
   let service: GiftStagingProcessingService;
@@ -40,6 +42,20 @@ describe('GiftStagingProcessingService (manual processing)', () => {
   let receiptPolicyService: {
     applyReceiptMetadata: jest.MockedFunction<
       (payload: NormalizedGiftCreatePayload) => NormalizedGiftCreatePayload
+    >;
+  };
+  let giftAidPolicyService: {
+    applyGiftAidMetadata: jest.MockedFunction<
+      (
+        payload: NormalizedGiftCreatePayload,
+      ) => Promise<NormalizedGiftCreatePayload>
+    >;
+  };
+  let giftAidDeclarationService: {
+    ensureDeclarationForPayload: jest.MockedFunction<
+      (
+        payload: NormalizedGiftCreatePayload,
+      ) => Promise<NormalizedGiftCreatePayload>
     >;
   };
 
@@ -98,6 +114,12 @@ describe('GiftStagingProcessingService (manual processing)', () => {
     receiptPolicyService = {
       applyReceiptMetadata: jest.fn((payload) => payload),
     };
+    giftAidPolicyService = {
+      applyGiftAidMetadata: jest.fn(async (payload) => payload),
+    };
+    giftAidDeclarationService = {
+      ensureDeclarationForPayload: jest.fn(async (payload) => payload),
+    };
 
     service = new GiftStagingProcessingService(
       giftStagingService,
@@ -106,6 +128,8 @@ describe('GiftStagingProcessingService (manual processing)', () => {
       giftService,
       recurringAgreementService,
       receiptPolicyService as unknown as ReceiptPolicyService,
+      giftAidDeclarationService as unknown as GiftAidDeclarationService,
+      giftAidPolicyService as unknown as GiftAidPolicyService,
     );
   });
 

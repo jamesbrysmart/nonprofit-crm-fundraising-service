@@ -1,14 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-
-export interface MailingAddress {
-  line1?: string;
-  line2?: string;
-  city?: string;
-  region?: string;
-  postalCode?: string;
-  country?: string;
-  type?: string;
-}
+import type { MailingAddress } from '../common/mailing-address.types';
+export type { MailingAddress } from '../common/mailing-address.types';
 
 export interface HouseholdRecord {
   id: string;

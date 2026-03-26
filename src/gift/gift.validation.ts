@@ -1,4 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
+import type { MailingAddress } from '../common/mailing-address.types';
+import { normalizeMailingAddress } from '../common/mailing-address.util';
 
 const ALLOWED_STRING_FIELDS = new Set([
   'contactId',
@@ -26,12 +28,23 @@ const ALLOWED_STRING_FIELDS = new Set([
   'giftIntent',
   'inKindDescription',
   'giftPayoutId',
+  'giftAidDeclarationDate',
+  'giftAidCoverageScope',
+  'giftAidDeclarationSource',
+  'giftAidTextVersion',
+  'giftAidStatus',
+  'giftAidReasonCode',
+  'giftAidDecisionSource',
+  'giftAidDeclarationId',
+  'giftAidLastEvaluatedAt',
+  'giftAidClaimBatchId',
 ]);
 
 const ALLOWED_NUMBER_FIELDS = new Set(['estimatedValue']);
 
 const ALLOWED_BOOLEAN_FIELDS = new Set([
-  'giftAidEligible',
+  'giftAidRequested',
+  'giftAidDeclarationCaptured',
   'autoProcess',
   'isInKind',
 ]);
@@ -49,13 +62,25 @@ export type GiftCreatePayload = Writable<
     feeAmount?: GiftAmount;
   } & Record<string, unknown>
 > & {
-  giftAidEligible?: boolean;
+  giftAidRequested?: boolean;
+  giftAidDeclarationCaptured?: boolean;
+  giftAidDeclarationDate?: string;
+  giftAidCoverageScope?: string;
+  giftAidDeclarationSource?: string;
+  giftAidTextVersion?: string;
+  giftAidStatus?: 'claimable' | 'not_claimable' | 'needs_review';
+  giftAidReasonCode?: string;
+  giftAidDecisionSource?: 'system' | 'manual_override';
+  giftAidDeclarationId?: string;
+  giftAidLastEvaluatedAt?: string;
+  giftAidClaimBatchId?: string;
   giftBatchId?: string;
   paymentMethod?: string;
   intakeSource?: string;
   sourceFingerprint?: string;
   autoProcess?: boolean;
   giftPayoutId?: string;
+  donorAddress?: MailingAddress;
 };
 
 export type GiftUpdatePayload = Partial<GiftCreatePayload>;
@@ -64,6 +89,7 @@ export type GiftStagingIntakePayload = GiftCreatePayload & {
   donorFirstName?: string;
   donorLastName?: string;
   donorEmail?: string;
+  donorAddress?: MailingAddress;
   organizationName?: string;
 };
 
@@ -148,6 +174,23 @@ const normalizeBooleanField = (
   payload[key] = value;
 };
 
+const normalizeAddressField = (
+  value: unknown,
+  fieldName: string,
+): MailingAddress | undefined => {
+  if (!isPlainObject(value)) {
+    throw new BadRequestException(`${fieldName} must be an object`);
+  }
+
+  for (const [key, raw] of Object.entries(value)) {
+    if (raw !== undefined && typeof raw !== 'string') {
+      throw new BadRequestException(`${fieldName}.${key} must be a string`);
+    }
+  }
+
+  return normalizeMailingAddress(value);
+};
+
 const collectAllowedFields = (
   source: Record<string, unknown>,
   context: 'create' | 'update' | 'staging',
@@ -163,6 +206,16 @@ const collectAllowedFields = (
       const contact = normalizeContact(value, context);
       if (contact) {
         result.contact = contact;
+      }
+      continue;
+    }
+
+    if (key === 'donorAddress') {
+      if (value !== undefined) {
+        const normalizedAddress = normalizeAddressField(value, key);
+        if (normalizedAddress) {
+          result.donorAddress = normalizedAddress;
+        }
       }
       continue;
     }
@@ -231,9 +284,9 @@ const collectAllowedFields = (
 const normalizeContact = (
   payload: Record<string, unknown>,
   context: 'create' | 'update' | 'staging',
-): Record<string, string> | undefined => {
-  const { firstName, lastName, email } = payload;
-  const normalized: Record<string, string> = {};
+): Record<string, unknown> | undefined => {
+  const { firstName, lastName, email, mailingAddress } = payload;
+  const normalized: Record<string, unknown> = {};
 
   const normalizedFirstName =
     typeof firstName === 'string' && firstName.trim().length > 0
@@ -273,6 +326,20 @@ const normalizeContact = (
     throw new BadRequestException(
       'contact.firstName and contact.lastName are required when creating a gift contact',
     );
+  }
+
+  if (mailingAddress !== undefined) {
+    const normalizedAddress = normalizeAddressField(
+      mailingAddress,
+      'contact.mailingAddress',
+    );
+    if (normalizedAddress) {
+      normalized.mailingAddress = normalizedAddress;
+    } else if (context !== 'staging') {
+      throw new BadRequestException(
+        'contact.mailingAddress must include at least one field when provided',
+      );
+    }
   }
 
   return Object.keys(normalized).length > 0 ? normalized : undefined;
@@ -357,6 +424,15 @@ export const validateCreateGiftStagingIntakePayload = (
   }
   if (body.donorEmail !== undefined) {
     normalizeStringField(sanitized, 'donorEmail', body.donorEmail);
+  }
+  if (body.donorAddress !== undefined) {
+    const normalizedAddress = normalizeAddressField(
+      body.donorAddress,
+      'donorAddress',
+    );
+    if (normalizedAddress) {
+      sanitized.donorAddress = normalizedAddress;
+    }
   }
   if (body.organizationName !== undefined) {
     normalizeStringField(sanitized, 'organizationName', body.organizationName);

@@ -416,6 +416,31 @@ async function main() {
     process.exit(1);
   }
 
+  console.log('--- Setting up Fundraising Capability Object ---');
+  const fundraisingCapabilityObjectId = await ensureObject({
+    nameSingular: 'fundraisingCapability',
+    namePlural: 'fundraisingCapabilities',
+    labelSingular: 'Fundraising Capability',
+    labelPlural: 'Fundraising Capabilities',
+    icon: 'IconToggleLeft',
+    description:
+      'Workspace-scoped capability registry for optional fundraising modules and enhancements.',
+  });
+
+  const fundraisingCapabilityFields = [
+    { name: 'key', label: 'Key', type: 'TEXT' },
+    { name: 'isEnabled', label: 'Is Enabled', type: 'BOOLEAN' },
+  ];
+
+  for (const field of fundraisingCapabilityFields) {
+    await createField({
+      objectMetadataId: fundraisingCapabilityObjectId,
+      name: field.name,
+      label: field.label,
+      type: field.type,
+    });
+  }
+
   console.log('--- Setting up Fund Object ---');
   const fundObjectId = await ensureObject({
     nameSingular: 'fund',
@@ -513,6 +538,10 @@ async function main() {
     { name: "isInKind", label: "Is In-Kind", type: "BOOLEAN" },
     { name: "inKindDescription", label: "In-Kind Description", type: "TEXT" },
     { name: "estimatedValue", label: "Estimated Value", type: "NUMBER" },
+    { name: "giftAidStatus", label: "Gift Aid Status", type: "TEXT" },
+    { name: "giftAidReasonCode", label: "Gift Aid Reason Code", type: "TEXT" },
+    { name: "giftAidDecisionSource", label: "Gift Aid Decision Source", type: "TEXT" },
+    { name: "giftAidLastEvaluatedAt", label: "Gift Aid Last Evaluated At", type: "DATE_TIME" },
     { name: "receiptStatus", label: "Receipt Status", type: "TEXT" },
     { name: "receiptSentAt", label: "Receipt Sent At", type: "DATE_TIME" },
     { name: "receiptPolicyApplied", label: "Receipt Policy Applied", type: "TEXT" },
@@ -709,13 +738,31 @@ async function main() {
     { name: 'dedupeStatus', label: 'Dedupe Status', type: 'TEXT' },
     { name: 'processingStatus', label: 'Processing Status', type: 'TEXT' },
     { name: 'autoProcess', label: 'Auto Process', type: 'BOOLEAN' },
-    { name: 'giftAidEligible', label: 'Gift Aid Eligible', type: 'BOOLEAN' },
+    { name: 'giftAidRequested', label: 'Gift Aid Requested', type: 'BOOLEAN' },
+    {
+      name: 'giftAidDeclarationCaptured',
+      label: 'Gift Aid Declaration Captured',
+      type: 'BOOLEAN',
+    },
+    {
+      name: 'giftAidDeclarationDate',
+      label: 'Gift Aid Declaration Date',
+      type: 'DATE',
+    },
+    { name: 'giftAidCoverageScope', label: 'Gift Aid Coverage Scope', type: 'TEXT' },
+    {
+      name: 'giftAidDeclarationSource',
+      label: 'Gift Aid Declaration Source',
+      type: 'TEXT',
+    },
+    { name: 'giftAidTextVersion', label: 'Gift Aid Text Version', type: 'TEXT' },
     { name: 'provider', label: 'Provider', type: 'TEXT' },
     { name: 'providerPaymentId', label: 'Provider Payment ID', type: 'TEXT' },
     { name: 'providerContext', label: 'Provider Context', type: 'RAW_JSON' },
     { name: 'donorFirstName', label: 'Donor First Name', type: 'TEXT' },
     { name: 'donorLastName', label: 'Donor Last Name', type: 'TEXT' },
     { name: 'donorEmail', label: 'Donor Email', type: 'TEXT' },
+    { name: 'donorAddress', label: 'Donor Address', type: 'ADDRESS' },
     { name: 'organizationName', label: 'Organization Name', type: 'TEXT' },
     { name: 'notes', label: 'Notes', type: 'TEXT' },
     { name: 'errorDetail', label: 'Error Detail', type: 'TEXT' },
@@ -730,6 +777,66 @@ async function main() {
   for (const field of giftStagingFields) {
     await createField({
       objectMetadataId: giftStagingObjectId,
+      name: field.name,
+      label: field.label,
+      type: field.type,
+    });
+  }
+
+  console.log('--- Setting up Gift Aid Declaration Object ---');
+  const giftAidDeclarationObjectId = await ensureObject({
+    nameSingular: 'giftAidDeclaration',
+    namePlural: 'giftAidDeclarations',
+    labelSingular: 'Gift Aid Declaration',
+    labelPlural: 'Gift Aid Declarations',
+    icon: 'IconGift',
+    description:
+      'Represents a donor-level Gift Aid declaration and its operational history.',
+  });
+
+  const giftAidDeclarationFields = [
+    { name: 'status', label: 'Status', type: 'TEXT' },
+    { name: 'statusReason', label: 'Status Reason', type: 'TEXT' },
+    { name: 'declarationDate', label: 'Declaration Date', type: 'DATE' },
+    { name: 'coverageScope', label: 'Coverage Scope', type: 'TEXT' },
+    { name: 'source', label: 'Source', type: 'TEXT' },
+    { name: 'textVersion', label: 'Text Version', type: 'TEXT' },
+    { name: 'revokedAt', label: 'Revoked At', type: 'DATE_TIME' },
+    { name: 'notes', label: 'Notes', type: 'TEXT' },
+  ];
+
+  for (const field of giftAidDeclarationFields) {
+    await createField({
+      objectMetadataId: giftAidDeclarationObjectId,
+      name: field.name,
+      label: field.label,
+      type: field.type,
+    });
+  }
+
+  console.log('--- Setting up Gift Aid Claim Batch Object ---');
+  const giftAidClaimBatchObjectId = await ensureObject({
+    nameSingular: 'giftAidClaimBatch',
+    namePlural: 'giftAidClaimBatches',
+    labelSingular: 'Gift Aid Claim Batch',
+    labelPlural: 'Gift Aid Claim Batches',
+    icon: 'IconInbox',
+    description:
+      'Represents the current draft Gift Aid claim and historical submitted claim batches.',
+  });
+
+  const giftAidClaimBatchFields = [
+    { name: 'status', label: 'Status', type: 'TEXT' },
+    { name: 'periodLabel', label: 'Period Label', type: 'TEXT' },
+    { name: 'submittedAt', label: 'Submitted At', type: 'DATE_TIME' },
+    { name: 'giftCount', label: 'Gift Count', type: 'NUMBER' },
+    { name: 'totalAmount', label: 'Total Amount', type: 'CURRENCY' },
+    { name: 'notes', label: 'Notes', type: 'TEXT' },
+  ];
+
+  for (const field of giftAidClaimBatchFields) {
+    await createField({
+      objectMetadataId: giftAidClaimBatchObjectId,
       name: field.name,
       label: field.label,
       type: field.type,
@@ -953,6 +1060,30 @@ async function main() {
   });
 
   await ensureRelationField({
+    name: 'giftAidDeclaration',
+    label: 'Gift Aid Declaration',
+    objectMetadataId: giftObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: giftAidDeclarationObjectId,
+      targetFieldLabel: 'Gifts',
+      targetFieldIcon: 'IconGift',
+    },
+  });
+
+  await ensureRelationField({
+    name: 'giftAidClaimBatch',
+    label: 'Gift Aid Claim Batch',
+    objectMetadataId: giftObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: giftAidClaimBatchObjectId,
+      targetFieldLabel: 'Gifts',
+      targetFieldIcon: 'IconGift',
+    },
+  });
+
+  await ensureRelationField({
     name: 'giftPayout',
     label: 'Gift Payout',
     objectMetadataId: giftStagingObjectId,
@@ -1061,6 +1192,18 @@ async function main() {
   });
 
   await ensureRelationField({
+    name: 'giftAidDeclaration',
+    label: 'Gift Aid Declaration',
+    objectMetadataId: giftStagingObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: giftAidDeclarationObjectId,
+      targetFieldLabel: 'Gift Staging Rows',
+      targetFieldIcon: 'IconInbox',
+    },
+  });
+
+  await ensureRelationField({
     name: 'donor',
     label: 'Donor',
     objectMetadataId: recurringAgreementObjectId,
@@ -1069,6 +1212,18 @@ async function main() {
       targetObjectMetadataId: personObjectId,
       targetFieldLabel: 'Recurring Agreements',
       targetFieldIcon: 'IconRepeat',
+    },
+  });
+
+  await ensureRelationField({
+    name: 'person',
+    label: 'Person',
+    objectMetadataId: giftAidDeclarationObjectId,
+    relationCreationPayload: {
+      type: 'MANY_TO_ONE',
+      targetObjectMetadataId: personObjectId,
+      targetFieldLabel: 'Gift Aid Declarations',
+      targetFieldIcon: 'IconGift',
     },
   });
 

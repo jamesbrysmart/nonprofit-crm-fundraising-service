@@ -15,6 +15,36 @@ class AmountDto {
   currencyCode!: string;
 }
 
+class AddressDto {
+  @IsOptional()
+  @IsString()
+  line1?: string;
+
+  @IsOptional()
+  @IsString()
+  line2?: string;
+
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  region?: string;
+
+  @IsOptional()
+  @IsString()
+  postalCode?: string;
+
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @IsOptional()
+  @IsString()
+  type?: string;
+}
+
 export class CreateGiftStagingDto {
   @IsOptional()
   @IsString()
@@ -63,7 +93,31 @@ export class CreateGiftStagingDto {
 
   @IsOptional()
   @IsBoolean()
-  giftAidEligible?: boolean;
+  giftAidRequested?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  giftAidDeclarationCaptured?: boolean;
+
+  @IsOptional()
+  @IsString()
+  giftAidDeclarationDate?: string;
+
+  @IsOptional()
+  @IsString()
+  giftAidCoverageScope?: string;
+
+  @IsOptional()
+  @IsString()
+  giftAidDeclarationSource?: string;
+
+  @IsOptional()
+  @IsString()
+  giftAidTextVersion?: string;
+
+  @IsOptional()
+  @IsString()
+  giftAidDeclarationId?: string;
 
   @IsOptional()
   @IsString()
@@ -96,6 +150,11 @@ export class CreateGiftStagingDto {
   @IsOptional()
   @IsString()
   donorEmail?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AddressDto)
+  donorAddress?: AddressDto;
 
   @IsOptional()
   @IsString()

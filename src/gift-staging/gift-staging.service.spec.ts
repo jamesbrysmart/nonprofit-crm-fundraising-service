@@ -88,7 +88,7 @@ describe('GiftStagingService', () => {
             autoProcess: false,
             paymentMethod: 'card',
             giftDate: '2025-10-08',
-            giftAidEligible: true,
+            giftAidRequested: true,
             donorId: 'person-1',
             rawPayload: { foo: 'bar' },
             processingDiagnostics: {
@@ -135,7 +135,7 @@ describe('GiftStagingService', () => {
       currencyCode: 'GBP',
       giftDate: '2025-10-08',
       paymentMethod: 'card',
-      giftAidEligible: true,
+      giftAidRequested: true,
       donorId: 'person-1',
       rawPayloadAvailable: true,
       processingDiagnostics: {

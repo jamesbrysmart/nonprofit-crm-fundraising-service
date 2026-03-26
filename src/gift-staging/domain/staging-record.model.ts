@@ -1,4 +1,6 @@
 import { Expose, Transform } from 'class-transformer';
+import type { MailingAddress } from '../../common/mailing-address.types';
+import { normalizeMailingAddress } from '../../common/mailing-address.util';
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -85,6 +87,10 @@ const toStringArray = (value: unknown): string[] | undefined => {
     .map((entry) => toTrimmedString(entry))
     .filter((entry): entry is string => Boolean(entry));
   return normalized.length > 0 ? normalized : undefined;
+};
+
+const toAddressObject = (value: unknown): MailingAddress | undefined => {
+  return normalizeMailingAddress(value);
 };
 
 export class GiftStagingRecordModel {
@@ -186,7 +192,31 @@ export class GiftStagingRecordModel {
 
   @Expose()
   @Transform(({ value }) => toBoolean(value))
-  giftAidEligible?: boolean;
+  giftAidRequested?: boolean;
+
+  @Expose()
+  @Transform(({ value }) => toBoolean(value))
+  giftAidDeclarationCaptured?: boolean;
+
+  @Expose()
+  @Transform(({ value }) => toTrimmedString(value))
+  giftAidDeclarationDate?: string;
+
+  @Expose()
+  @Transform(({ value }) => toTrimmedString(value))
+  giftAidCoverageScope?: string;
+
+  @Expose()
+  @Transform(({ value }) => toTrimmedString(value))
+  giftAidDeclarationSource?: string;
+
+  @Expose()
+  @Transform(({ value }) => toTrimmedString(value))
+  giftAidTextVersion?: string;
+
+  @Expose()
+  @Transform(({ value }) => toTrimmedString(value))
+  giftAidDeclarationId?: string;
 
   @Expose()
   @Transform(({ value }) => toTrimmedString(value))
@@ -211,6 +241,10 @@ export class GiftStagingRecordModel {
   @Expose()
   @Transform(({ value }) => toTrimmedString(value))
   donorEmail?: string;
+
+  @Expose()
+  @Transform(({ value }) => toAddressObject(value))
+  donorAddress?: MailingAddress;
 
   @Expose()
   @Transform(({ value }) => toTrimmedString(value))

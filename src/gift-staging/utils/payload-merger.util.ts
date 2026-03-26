@@ -3,6 +3,8 @@ import type {
   GiftStagingRecordModel,
 } from '../gift-staging.service';
 import type { NormalizedGiftCreatePayload } from '../../gift/gift.types';
+import type { MailingAddress } from '../../common/mailing-address.types';
+import { normalizeMailingAddress } from '../../common/mailing-address.util';
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -23,6 +25,10 @@ const toNumber = (value: unknown): number | undefined => {
     return value;
   }
   return undefined;
+};
+
+const toAddress = (value: unknown): MailingAddress | undefined => {
+  return normalizeMailingAddress(value);
 };
 
 const parseRawPayload = (
@@ -58,6 +64,7 @@ const buildPayloadFromEntity = (
     donorFirstName: entity.donorFirstName,
     donorLastName: entity.donorLastName,
     donorEmail: entity.donorEmail,
+    donorAddress: entity.donorAddress,
     organizationName: entity.organizationName,
     giftDate: entity.giftDate,
     expectedAt: entity.expectedAt,
@@ -66,7 +73,13 @@ const buildPayloadFromEntity = (
     appealSegmentId: entity.appealSegmentId,
     trackingCodeId: entity.trackingCodeId,
     notes: entity.notes,
-    giftAidEligible: entity.giftAidEligible,
+    giftAidRequested: entity.giftAidRequested,
+    giftAidDeclarationCaptured: entity.giftAidDeclarationCaptured,
+    giftAidDeclarationDate: entity.giftAidDeclarationDate,
+    giftAidCoverageScope: entity.giftAidCoverageScope,
+    giftAidDeclarationSource: entity.giftAidDeclarationSource,
+    giftAidTextVersion: entity.giftAidTextVersion,
+    giftAidDeclarationId: entity.giftAidDeclarationId,
     intakeSource: entity.intakeSource,
     sourceFingerprint: entity.sourceFingerprint,
     provider: entity.provider,
@@ -115,6 +128,10 @@ export const mergePayloadForUpdate = (
   }
   if (updates.donorEmail !== undefined) {
     merged.donorEmail = toNullableString(updates.donorEmail);
+  }
+  if (updates.donorAddress !== undefined) {
+    merged.donorAddress =
+      updates.donorAddress === null ? undefined : toAddress(updates.donorAddress);
   }
   if (updates.organizationName !== undefined) {
     merged.organizationName = toNullableString(updates.organizationName);
@@ -215,8 +232,35 @@ export const mergePayloadForUpdate = (
     assignString('notes', updates.notes);
   }
 
-  if (updates.giftAidEligible !== undefined) {
-    merged.giftAidEligible = updates.giftAidEligible;
+  if (updates.giftAidRequested !== undefined) {
+    merged.giftAidRequested = updates.giftAidRequested;
+  }
+
+  if (updates.giftAidDeclarationCaptured !== undefined) {
+    merged.giftAidDeclarationCaptured =
+      updates.giftAidDeclarationCaptured === null
+        ? undefined
+        : updates.giftAidDeclarationCaptured;
+  }
+
+  if (updates.giftAidDeclarationDate !== undefined) {
+    assignString('giftAidDeclarationDate', updates.giftAidDeclarationDate);
+  }
+
+  if (updates.giftAidCoverageScope !== undefined) {
+    assignString('giftAidCoverageScope', updates.giftAidCoverageScope);
+  }
+
+  if (updates.giftAidDeclarationSource !== undefined) {
+    assignString('giftAidDeclarationSource', updates.giftAidDeclarationSource);
+  }
+
+  if (updates.giftAidTextVersion !== undefined) {
+    assignString('giftAidTextVersion', updates.giftAidTextVersion);
+  }
+
+  if (updates.giftAidDeclarationId !== undefined) {
+    assignString('giftAidDeclarationId', updates.giftAidDeclarationId);
   }
 
   if (updates.giftBatchId !== undefined) {

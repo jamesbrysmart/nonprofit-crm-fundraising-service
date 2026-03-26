@@ -20,6 +20,8 @@ import type { NormalizedGiftCreatePayload } from '../gift/gift.types';
 import { GiftService } from '../gift/gift.service';
 import { RecurringAgreementService } from '../recurring-agreement/recurring-agreement.service';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
+import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 
 export interface ProcessGiftArgs {
   stagingId: string;
@@ -52,6 +54,8 @@ export class GiftStagingProcessingService {
     private readonly giftService: GiftService,
     private readonly recurringAgreementService: RecurringAgreementService,
     private readonly receiptPolicyService: ReceiptPolicyService,
+    private readonly giftAidDeclarationService: GiftAidDeclarationService,
+    private readonly giftAidPolicyService: GiftAidPolicyService,
   ) {}
 
   async processGift(args: ProcessGiftArgs): Promise<ProcessGiftResult> {
@@ -237,8 +241,43 @@ export class GiftStagingProcessingService {
       processingStatus: 'processing',
     });
 
-    const enrichedPayload =
+    const receiptEnrichedPayload =
       this.receiptPolicyService.applyReceiptMetadata(resolvedPayload);
+    const declarationPreparedPayload =
+      await this.giftAidDeclarationService.ensureDeclarationForPayload(
+        receiptEnrichedPayload,
+      );
+    if (
+      declarationPreparedPayload.giftAidDeclarationId &&
+      declarationPreparedPayload.giftAidDeclarationId !==
+        resolvedPayload.giftAidDeclarationId
+    ) {
+      try {
+        await this.giftStagingService.updateGiftStagingPayload(stagingId, {
+          giftAidDeclarationId: declarationPreparedPayload.giftAidDeclarationId,
+        });
+      } catch (error) {
+        this.structuredLogger.warn(
+          'Failed to persist resolved Gift Aid declaration for staging payload',
+          {
+            event: 'gift_staging_process_declaration_persist_failed',
+            stagingId,
+            message: error instanceof Error ? error.message : String(error),
+          },
+          this.logContext,
+        );
+      }
+    }
+    // Apply Gift Aid at the processing boundary rather than spreading Gift Aid
+    // assumptions through generic staging flow logic. This keeps the capability
+    // easier to evolve or bypass later.
+    const enrichedPayload =
+      await this.giftAidPolicyService.applyGiftAidMetadata(
+        declarationPreparedPayload,
+        {
+          trustExistingDecision: false,
+        },
+      );
 
     const requestBody = buildTwentyGiftPayload(enrichedPayload);
 

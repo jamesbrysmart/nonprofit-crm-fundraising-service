@@ -27,7 +27,10 @@ import {
   ProcessingWarning,
   IdentityConfidence,
 } from './gift.types';
+import type { MailingAddress } from '../common/mailing-address.types';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
+import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 import {
   ExistingPersonMatch,
   PersonIdentityService,
@@ -46,6 +49,8 @@ export class GiftService {
     private readonly twentyApiService: TwentyApiService,
     private readonly giftStagingService: GiftStagingService,
     private readonly receiptPolicyService: ReceiptPolicyService,
+    private readonly giftAidDeclarationService: GiftAidDeclarationService,
+    private readonly giftAidPolicyService: GiftAidPolicyService,
     private readonly personIdentityService: PersonIdentityService,
   ) {}
 
@@ -115,7 +120,16 @@ export class GiftService {
       );
     }
 
-    const response = await this.createGiftInTwenty(preparedPayload);
+    const finalGiftAidPayload =
+      await this.giftAidDeclarationService.ensureDeclarationForPayload(
+        preparedPayload,
+      );
+    const authoritativePayload =
+      await this.giftAidPolicyService.applyGiftAidMetadata(finalGiftAidPayload, {
+        trustExistingDecision: false,
+      });
+
+    const response = await this.createGiftInTwenty(authoritativePayload);
     ensureCreateGiftResponse(response);
 
     const giftId = extractCreateGiftId(response);
@@ -184,6 +198,7 @@ export class GiftService {
     let contactFirstName: string | undefined;
     let contactLastName: string | undefined;
     let contactEmail: string | undefined;
+    let contactMailingAddress: Record<string, unknown> | undefined;
 
     if (payload.contact && typeof payload.contact === 'object') {
       const contactPayload = payload.contact as Record<string, unknown>;
@@ -199,6 +214,12 @@ export class GiftService {
         typeof contactPayload.email === 'string' &&
         contactPayload.email.trim().length > 0
           ? contactPayload.email.trim()
+          : undefined;
+      contactMailingAddress =
+        contactPayload.mailingAddress &&
+        typeof contactPayload.mailingAddress === 'object' &&
+        !Array.isArray(contactPayload.mailingAddress)
+          ? (contactPayload.mailingAddress as Record<string, unknown>)
           : undefined;
     }
 
@@ -271,6 +292,19 @@ export class GiftService {
       };
       if (resolvedEmail) {
         contactInput.email = resolvedEmail;
+      }
+    }
+
+    const donorAddress =
+      prepared.donorAddress &&
+      typeof prepared.donorAddress === 'object' &&
+      !Array.isArray(prepared.donorAddress)
+        ? prepared.donorAddress
+        : contactMailingAddress;
+    if (donorAddress) {
+      prepared.donorAddress = donorAddress;
+      if (contactInput) {
+        contactInput.mailingAddress = donorAddress;
       }
     }
 
@@ -411,7 +445,12 @@ export class GiftService {
       prepared.dedupeDiagnostics = dedupeDiagnostics;
     }
 
-    return this.receiptPolicyService.applyReceiptMetadata(prepared);
+    const receiptEnriched =
+      this.receiptPolicyService.applyReceiptMetadata(prepared);
+    // Staging/intake keeps only Gift Aid request and declaration-capture
+    // facts. Authoritative Gift Aid determination happens later once donor
+    // resolution is complete and the record is being finalized.
+    return this.giftAidPolicyService.normalizeGiftAidCapture(receiptEnriched);
   }
 
   private async createPerson(
@@ -423,6 +462,12 @@ export class GiftService {
       lastName:
         typeof contact.lastName === 'string' ? contact.lastName : undefined,
       email: typeof contact.email === 'string' ? contact.email : undefined,
+      mailingAddress:
+        contact.mailingAddress &&
+        typeof contact.mailingAddress === 'object' &&
+        !Array.isArray(contact.mailingAddress)
+          ? (contact.mailingAddress as MailingAddress)
+          : undefined,
     });
   }
 
@@ -435,6 +480,12 @@ export class GiftService {
       lastName:
         typeof contact.lastName === 'string' ? contact.lastName : undefined,
       email: typeof contact.email === 'string' ? contact.email : undefined,
+      mailingAddress:
+        contact.mailingAddress &&
+        typeof contact.mailingAddress === 'object' &&
+        !Array.isArray(contact.mailingAddress)
+          ? (contact.mailingAddress as MailingAddress)
+          : undefined,
     });
   }
 
@@ -623,6 +674,13 @@ export class GiftService {
     };
     if (donorEmail) {
       contactInput.email = donorEmail;
+    }
+    if (
+      payload.donorAddress &&
+      typeof payload.donorAddress === 'object' &&
+      !Array.isArray(payload.donorAddress)
+    ) {
+      contactInput.mailingAddress = payload.donorAddress;
     }
 
     const existingPersonMatch =

@@ -1,3 +1,5 @@
+import type { MailingAddress } from '../common/mailing-address.types';
+
 export interface NormalizedGiftCreatePayload extends Record<string, unknown> {
   amount: {
     amountMicros: number;
@@ -13,6 +15,7 @@ export interface NormalizedGiftCreatePayload extends Record<string, unknown> {
   donorFirstName?: string;
   donorLastName?: string;
   donorEmail?: string;
+  donorAddress?: MailingAddress;
   externalId?: string;
   paymentMethod?: string;
   intakeSource?: string;
@@ -25,7 +28,18 @@ export interface NormalizedGiftCreatePayload extends Record<string, unknown> {
   opportunityId?: string;
   giftDate?: string;
   giftBatchId?: string;
-  giftAidEligible?: boolean;
+  giftAidRequested?: boolean;
+  giftAidDeclarationCaptured?: boolean;
+  giftAidDeclarationDate?: string;
+  giftAidCoverageScope?: string;
+  giftAidDeclarationSource?: string;
+  giftAidTextVersion?: string;
+  giftAidStatus?: 'claimable' | 'not_claimable' | 'needs_review';
+  giftAidReasonCode?: string;
+  giftAidDecisionSource?: 'system' | 'manual_override';
+  giftAidDeclarationId?: string;
+  giftAidLastEvaluatedAt?: string;
+  giftAidClaimBatchId?: string;
   dedupeDiagnostics?: GiftDedupeDiagnostics;
   notes?: string;
   recurringAgreementId?: string;

@@ -15,6 +15,7 @@ import { mergePayloadForUpdate } from './utils/payload-merger.util';
 import { extractReceiptMeta } from './utils/receipt-extractor.util';
 import { mapCreateGiftStagingPayload } from './mappers/domain-to-twenty.mapper';
 import { CreateGiftStagingDto } from './dtos/create-gift-staging.dto';
+import type { MailingAddress } from '../common/mailing-address.types';
 
 export { GiftStagingRecordModel } from './domain/staging-record.model';
 
@@ -65,6 +66,7 @@ export interface GiftStagingUpdateInput {
   donorFirstName?: string | null;
   donorLastName?: string | null;
   donorEmail?: string | null;
+  donorAddress?: MailingAddress | null;
   organizationName?: string | null;
   amountMicros?: number;
   currencyCode?: string | null;
@@ -82,7 +84,13 @@ export interface GiftStagingUpdateInput {
   isInKind?: boolean;
   estimatedValue?: number | null;
   notes?: string | null;
-  giftAidEligible?: boolean;
+  giftAidRequested?: boolean;
+  giftAidDeclarationCaptured?: boolean | null;
+  giftAidDeclarationDate?: string | null;
+  giftAidCoverageScope?: string | null;
+  giftAidDeclarationSource?: string | null;
+  giftAidTextVersion?: string | null;
+  giftAidDeclarationId?: string | null;
   processingStatus?: string;
   validationStatus?: string;
   dedupeStatus?: string;
@@ -123,12 +131,19 @@ export interface GiftStagingListItem {
   giftDate?: string;
   expectedAt?: string;
   paymentMethod?: string;
-  giftAidEligible: boolean;
+  giftAidRequested?: boolean;
+  giftAidDeclarationCaptured?: boolean;
+  giftAidDeclarationDate?: string;
+  giftAidCoverageScope?: string;
+  giftAidDeclarationSource?: string;
+  giftAidTextVersion?: string;
+  giftAidDeclarationId?: string;
   donorId?: string;
   companyId?: string;
   donorFirstName?: string;
   donorLastName?: string;
   donorEmail?: string;
+  donorAddress?: MailingAddress;
   organizationName?: string;
   fundId?: string;
   appealId?: string;
@@ -644,6 +659,7 @@ export class GiftStagingService {
       donorFirstName: payload.donorFirstName,
       donorLastName: payload.donorLastName,
       donorEmail: payload.donorEmail,
+      donorAddress: payload.donorAddress,
       organizationName: payload.organizationName,
       amount: payload.amount,
       feeAmount: payload.feeAmount,
@@ -662,10 +678,36 @@ export class GiftStagingService {
       inKindDescription: payload.inKindDescription,
       estimatedValue: payload.estimatedValue,
       notes: payload.notes,
-      giftAidEligible:
-        typeof updates.giftAidEligible === 'boolean'
-          ? updates.giftAidEligible
-          : payload.giftAidEligible,
+      giftAidRequested:
+        typeof updates.giftAidRequested === 'boolean'
+          ? updates.giftAidRequested
+          : payload.giftAidRequested,
+      giftAidDeclarationCaptured:
+        updates.giftAidDeclarationCaptured !== undefined
+          ? (updates.giftAidDeclarationCaptured ?? undefined)
+          : payload.giftAidDeclarationCaptured,
+      giftAidDeclarationDate:
+        updates.giftAidDeclarationDate !== undefined
+          ? this.normalizeNullableStringForPatch(updates.giftAidDeclarationDate)
+          : payload.giftAidDeclarationDate,
+      giftAidCoverageScope:
+        updates.giftAidCoverageScope !== undefined
+          ? this.normalizeNullableStringForPatch(updates.giftAidCoverageScope)
+          : payload.giftAidCoverageScope,
+      giftAidDeclarationSource:
+        updates.giftAidDeclarationSource !== undefined
+          ? this.normalizeNullableStringForPatch(
+              updates.giftAidDeclarationSource,
+            )
+          : payload.giftAidDeclarationSource,
+      giftAidTextVersion:
+        updates.giftAidTextVersion !== undefined
+          ? this.normalizeNullableStringForPatch(updates.giftAidTextVersion)
+          : payload.giftAidTextVersion,
+      giftAidDeclarationId:
+        updates.giftAidDeclarationId !== undefined
+          ? this.normalizeNullableStringForPatch(updates.giftAidDeclarationId)
+          : payload.giftAidDeclarationId,
       giftBatchId:
         updates.giftBatchId !== undefined
           ? this.normalizeNullableStringForPatch(updates.giftBatchId)
@@ -1054,11 +1096,18 @@ export class GiftStagingService {
       giftDate: entity.giftDate,
       expectedAt: entity.expectedAt,
       paymentMethod: entity.paymentMethod,
-      giftAidEligible: entity.giftAidEligible ?? false,
+      giftAidRequested: entity.giftAidRequested ?? false,
+      giftAidDeclarationCaptured: entity.giftAidDeclarationCaptured,
+      giftAidDeclarationDate: entity.giftAidDeclarationDate,
+      giftAidCoverageScope: entity.giftAidCoverageScope,
+      giftAidDeclarationSource: entity.giftAidDeclarationSource,
+      giftAidTextVersion: entity.giftAidTextVersion,
+      giftAidDeclarationId: entity.giftAidDeclarationId,
       donorId: entity.donorId,
       donorFirstName: entity.donorFirstName,
       donorLastName: entity.donorLastName,
       donorEmail: entity.donorEmail,
+      donorAddress: entity.donorAddress,
       organizationName: entity.organizationName,
       fundId: entity.fundId,
       appealId: entity.appealId,

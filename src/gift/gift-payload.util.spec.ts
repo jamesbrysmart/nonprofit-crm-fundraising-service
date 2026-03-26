@@ -9,7 +9,12 @@ describe('buildTwentyGiftPayload', () => {
       appealId: 'appeal-456',
       appealSegmentId: 'segment-789',
       trackingCodeId: 'track-001',
-      giftAidEligible: true,
+      giftAidRequested: true,
+      giftAidDeclarationCaptured: true,
+      giftAidDeclarationDate: '2025-01-15',
+      giftAidCoverageScope: 'past_and_future',
+      giftAidDeclarationSource: 'online_form',
+      giftAidTextVersion: 'v1',
       expectedAt: '2025-02-02',
       giftDate: '2025-02-01',
     };
@@ -22,9 +27,14 @@ describe('buildTwentyGiftPayload', () => {
       appealId: 'appeal-456',
       appealSegmentId: 'segment-789',
       trackingCodeId: 'track-001',
-      giftAidEligible: true,
       expectedAt: '2025-02-02',
     });
+    expect(result).not.toHaveProperty('giftAidRequested');
+    expect(result).not.toHaveProperty('giftAidDeclarationCaptured');
+    expect(result).not.toHaveProperty('giftAidDeclarationDate');
+    expect(result).not.toHaveProperty('giftAidCoverageScope');
+    expect(result).not.toHaveProperty('giftAidDeclarationSource');
+    expect(result).not.toHaveProperty('giftAidTextVersion');
     expect(result).toHaveProperty('amount');
     expect(result.amount).toEqual({
       amountMicros: 25_000_000,
