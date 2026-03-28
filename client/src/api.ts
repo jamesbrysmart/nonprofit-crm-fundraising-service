@@ -1,5 +1,6 @@
 export * from './api/appeals';
 export * from './api/duplicates';
+export * from './api/giftAidClaimBatches';
 export * from './api/giftPayouts';
 export * from './api/giftBatches';
 export * from './api/gifts';

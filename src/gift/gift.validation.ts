@@ -83,7 +83,9 @@ export type GiftCreatePayload = Writable<
   donorAddress?: MailingAddress;
 };
 
-export type GiftUpdatePayload = Partial<GiftCreatePayload>;
+export type GiftUpdatePayload = Partial<GiftCreatePayload> & {
+  giftAidClaimBatchId?: string | null;
+};
 export type GiftStagingIntakePayload = GiftCreatePayload & {
   donorId?: string;
   donorFirstName?: string;
@@ -92,6 +94,8 @@ export type GiftStagingIntakePayload = GiftCreatePayload & {
   donorAddress?: MailingAddress;
   organizationName?: string;
 };
+
+const ALLOWED_NULLABLE_UPDATE_FIELDS = new Set(['giftAidClaimBatchId']);
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -221,6 +225,15 @@ const collectAllowedFields = (
     }
 
     if (ALLOWED_STRING_FIELDS.has(key)) {
+      if (
+        context === 'update' &&
+        value === null &&
+        ALLOWED_NULLABLE_UPDATE_FIELDS.has(key)
+      ) {
+        result[key] = null;
+        continue;
+      }
+
       if (value !== undefined) {
         normalizeStringField(result, key, value);
       }

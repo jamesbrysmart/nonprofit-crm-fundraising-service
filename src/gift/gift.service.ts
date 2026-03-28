@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { URLSearchParams } from 'url';
 import { stringifyQueryValue } from '../common/query-string.utils';
 import { TwentyApiService } from '../twenty/twenty-api.service';
@@ -29,6 +29,7 @@ import {
 } from './gift.types';
 import type { MailingAddress } from '../common/mailing-address.types';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidClaimBatchService } from '../gift-aid/gift-aid-claim-batch.service';
 import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
 import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 import {
@@ -49,6 +50,7 @@ export class GiftService {
     private readonly twentyApiService: TwentyApiService,
     private readonly giftStagingService: GiftStagingService,
     private readonly receiptPolicyService: ReceiptPolicyService,
+    private readonly giftAidClaimBatchService: GiftAidClaimBatchService,
     private readonly giftAidDeclarationService: GiftAidDeclarationService,
     private readonly giftAidPolicyService: GiftAidPolicyService,
     private readonly personIdentityService: PersonIdentityService,
@@ -134,6 +136,18 @@ export class GiftService {
 
     const giftId = extractCreateGiftId(response);
     if (giftId) {
+      try {
+        await this.giftAidClaimBatchService.attachGiftToCurrentDraftIfClaimable(
+          giftId,
+          authoritativePayload,
+        );
+      } catch (error) {
+        this.loggerInstance.warn(
+          `Gift created but Gift Aid draft attachment failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
       await this.giftStagingService.markProcessed(stagingRecord, giftId);
     }
 
@@ -168,6 +182,36 @@ export class GiftService {
   async updateGift(id: string, payload: unknown): Promise<unknown> {
     const path = `/gifts/${encodeURIComponent(id)}`;
     const sanitizedPayload = validateUpdateGiftPayload(payload);
+    let previousGift:
+      | {
+          giftAidClaimBatchId?: string;
+        }
+      | undefined;
+    const touchesFrozenGiftAidFields = this.touchesFrozenGiftAidFields(
+      sanitizedPayload,
+    );
+
+    if (
+      sanitizedPayload.giftAidStatus !== undefined ||
+      sanitizedPayload.giftAidClaimBatchId !== undefined ||
+      touchesFrozenGiftAidFields
+    ) {
+      const existing = await this.getGift(id, {});
+      previousGift = extractGiftBatchSnapshot(existing);
+    }
+
+    if (
+      previousGift?.giftAidClaimBatchId &&
+      touchesFrozenGiftAidFields &&
+      (await this.giftAidClaimBatchService.isSubmittedBatch(
+        previousGift.giftAidClaimBatchId,
+      ))
+    ) {
+      throw new ConflictException(
+        'Gift Aid fields cannot be changed once a gift belongs to a submitted claim batch',
+      );
+    }
+
     const response = await this.twentyApiService.request(
       'PATCH',
       path,
@@ -175,6 +219,16 @@ export class GiftService {
       this.logContext,
     );
     ensureUpdateGiftResponse(response);
+
+    if (previousGift) {
+      const current = await this.getGift(id, {});
+      const currentGift = extractGiftBatchSnapshot(current);
+      await this.giftAidClaimBatchService.refreshRelatedDraftBatchSummaries([
+        previousGift.giftAidClaimBatchId,
+        currentGift?.giftAidClaimBatchId,
+      ]);
+    }
+
     return response;
   }
 
@@ -805,4 +859,47 @@ export class GiftService {
       meta,
     } as Record<string, unknown>;
   }
+
+  private touchesFrozenGiftAidFields(payload: Partial<GiftCreatePayload>): boolean {
+    return (
+      payload.giftAidStatus !== undefined ||
+      payload.giftAidReasonCode !== undefined ||
+      payload.giftAidDecisionSource !== undefined ||
+      payload.giftAidDeclarationId !== undefined ||
+      payload.giftAidClaimBatchId !== undefined ||
+      payload.giftAidLastEvaluatedAt !== undefined
+    );
+  }
 }
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const extractGiftBatchSnapshot = (
+  response: unknown,
+):
+  | {
+      giftAidClaimBatchId?: string;
+    }
+  | undefined => {
+  if (!isPlainObject(response) || !isPlainObject(response.data)) {
+    return undefined;
+  }
+
+  const gift = response.data.gift;
+  if (!isPlainObject(gift)) {
+    return undefined;
+  }
+
+  const giftAidClaimBatchId =
+    typeof gift.giftAidClaimBatchId === 'string'
+      ? gift.giftAidClaimBatchId
+      : isPlainObject(gift.giftAidClaimBatch) &&
+          typeof gift.giftAidClaimBatch.id === 'string'
+        ? gift.giftAidClaimBatch.id
+        : undefined;
+
+  return {
+    giftAidClaimBatchId,
+  };
+};

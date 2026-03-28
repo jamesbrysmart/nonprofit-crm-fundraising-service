@@ -831,6 +831,16 @@ async function main() {
     { name: 'submittedAt', label: 'Submitted At', type: 'DATE_TIME' },
     { name: 'giftCount', label: 'Gift Count', type: 'NUMBER' },
     { name: 'totalAmount', label: 'Total Amount', type: 'CURRENCY' },
+    {
+      name: 'hasBlockingIssues',
+      label: 'Has Blocking Issues',
+      type: 'BOOLEAN',
+    },
+    {
+      name: 'blockingIssueCount',
+      label: 'Blocking Issue Count',
+      type: 'NUMBER',
+    },
     { name: 'notes', label: 'Notes', type: 'TEXT' },
   ];
 

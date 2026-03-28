@@ -6,8 +6,16 @@ import { AppealsView } from './components/AppealsView';
 import { HouseholdManager } from './components/HouseholdManager';
 import { ManualGiftEntryDrawer } from './components/manual-entry/ManualGiftEntryDrawer';
 import { ReconciliationView } from './components/reconciliation/ReconciliationView';
+import { GiftAidClaimView } from './components/gift-aid/GiftAidClaimView';
 
-type ViewMode = 'manual' | 'queue' | 'agreements' | 'appeals' | 'households' | 'reconciliation';
+type ViewMode =
+  | 'manual'
+  | 'queue'
+  | 'giftAid'
+  | 'agreements'
+  | 'appeals'
+  | 'households'
+  | 'reconciliation';
 
 type ViewConfig = {
   label: string;
@@ -26,6 +34,11 @@ const VIEW_CONFIG: Record<ViewMode, ViewConfig> = {
   manual: {
     label: 'Manual gift entry',
     description: 'Log cheques, phone donations, and corrections straight into staging.',
+    group: 'Operations',
+  },
+  giftAid: {
+    label: 'Gift Aid claims',
+    description: 'Review the current draft claim, resolve blockers, and submit when ready.',
     group: 'Operations',
   },
   agreements: {
@@ -54,7 +67,7 @@ const VIEW_CONFIG: Record<ViewMode, ViewConfig> = {
 const NAV_GROUPS: Array<{ label: string; items: ViewMode[] }> = [
   {
     label: 'Operations',
-    items: ['queue', 'manual', 'reconciliation'],
+    items: ['queue', 'manual', 'giftAid', 'reconciliation'],
   },
   {
     label: 'Data hygiene & records',
@@ -85,6 +98,10 @@ export function App(): JSX.Element {
 
     if (view === 'agreements') {
       return <RecurringAgreementList />;
+    }
+
+    if (view === 'giftAid') {
+      return <GiftAidClaimView />;
     }
 
     if (view === 'appeals') {

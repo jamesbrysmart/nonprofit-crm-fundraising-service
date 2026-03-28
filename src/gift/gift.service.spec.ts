@@ -6,6 +6,7 @@ import * as giftValidation from './gift.validation';
 import type { GiftCreatePayload } from './gift.validation';
 import { NormalizedGiftCreatePayload } from './gift.types';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidClaimBatchService } from '../gift-aid/gift-aid-claim-batch.service';
 import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
 import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 import { PersonIdentityService } from '../identity-resolution/person-identity.service';
@@ -57,6 +58,7 @@ describe('GiftService - staging auto process', () => {
     GiftStagingService['resolveAutoProcessIntent']
   >;
   let personIdentityService: jest.Mocked<PersonIdentityService>;
+  let giftAidClaimBatchService: jest.Mocked<GiftAidClaimBatchService>;
 
   beforeEach(() => {
     twentyRequestMock = jest.fn();
@@ -83,6 +85,11 @@ describe('GiftService - staging auto process', () => {
         (value: NormalizedGiftCreatePayload) => value,
       ),
     } as unknown as jest.Mocked<ReceiptPolicyService>;
+    giftAidClaimBatchService = {
+      attachGiftToCurrentDraftIfClaimable: jest.fn().mockResolvedValue(undefined),
+      refreshRelatedDraftBatchSummaries: jest.fn().mockResolvedValue(undefined),
+      isSubmittedBatch: jest.fn().mockResolvedValue(false),
+    } as unknown as jest.Mocked<GiftAidClaimBatchService>;
     const giftAidPolicyService = {
       normalizeGiftAidCapture: jest.fn(
         (value: NormalizedGiftCreatePayload) => value,
@@ -111,6 +118,7 @@ describe('GiftService - staging auto process', () => {
       twentyApiService,
       giftStagingService,
       receiptPolicyService,
+      giftAidClaimBatchService,
       giftAidDeclarationService,
       giftAidPolicyService,
       personIdentityService,
@@ -179,6 +187,9 @@ describe('GiftService - staging auto process', () => {
     expect(twentyRequestMock).not.toHaveBeenCalled();
     expect(markProcessedMock).not.toHaveBeenCalled();
     expect(updateStatusMock).not.toHaveBeenCalled();
+    expect(
+      giftAidClaimBatchService.attachGiftToCurrentDraftIfClaimable,
+    ).not.toHaveBeenCalled();
   });
 
   it('processes gift immediately when autoProcess resolves true', async () => {
@@ -238,6 +249,9 @@ describe('GiftService - staging auto process', () => {
       'gift-789',
     );
     expect(updateStatusMock).not.toHaveBeenCalled();
+    expect(
+      giftAidClaimBatchService.attachGiftToCurrentDraftIfClaimable,
+    ).toHaveBeenCalledWith('gift-789', preparedPayload);
   });
 
   it('updates dedupe status when diagnostics present', async () => {
@@ -563,5 +577,116 @@ describe('GiftService - staging auto process', () => {
       expect.objectContaining({ appealId: 'apl-123' }),
       expect.any(String),
     );
+  });
+
+  it('refreshes related draft batch summaries when gift aid status changes on update', async () => {
+    const sanitizedPayload = {
+      giftAidStatus: 'needs_review',
+    } as giftValidation.GiftUpdatePayload;
+    jest
+      .spyOn(giftValidation, 'validateUpdateGiftPayload')
+      .mockReturnValue(sanitizedPayload);
+
+    twentyRequestMock
+      .mockResolvedValueOnce({
+        data: { gift: { id: 'gift-1', giftAidClaimBatchId: 'batch-1' } },
+      })
+      .mockResolvedValueOnce({
+        data: { updateGift: { id: 'gift-1' } },
+      })
+      .mockResolvedValueOnce({
+        data: { gift: { id: 'gift-1', giftAidClaimBatchId: 'batch-1' } },
+      });
+
+    const response = await giftService.updateGift('gift-1', {
+      giftAidStatus: 'needs_review',
+    });
+
+    expect(response).toEqual({ data: { updateGift: { id: 'gift-1' } } });
+    expect(twentyRequestMock).toHaveBeenNthCalledWith(
+      1,
+      'GET',
+      '/gifts/gift-1',
+      undefined,
+      expect.any(String),
+    );
+    expect(twentyRequestMock).toHaveBeenNthCalledWith(
+      2,
+      'PATCH',
+      '/gifts/gift-1',
+      { giftAidStatus: 'needs_review' },
+      expect.any(String),
+    );
+    expect(twentyRequestMock).toHaveBeenNthCalledWith(
+      3,
+      'GET',
+      '/gifts/gift-1',
+      undefined,
+      expect.any(String),
+    );
+    expect(
+      giftAidClaimBatchService.refreshRelatedDraftBatchSummaries,
+    ).toHaveBeenCalledWith(['batch-1', 'batch-1']);
+  });
+
+  it('blocks Gift Aid field edits when the gift belongs to a submitted batch', async () => {
+    const sanitizedPayload = {
+      giftAidStatus: 'needs_review',
+    } as giftValidation.GiftUpdatePayload;
+    jest
+      .spyOn(giftValidation, 'validateUpdateGiftPayload')
+      .mockReturnValue(sanitizedPayload);
+
+    twentyRequestMock.mockResolvedValueOnce({
+      data: { gift: { id: 'gift-1', giftAidClaimBatchId: 'batch-submitted' } },
+    });
+    giftAidClaimBatchService.isSubmittedBatch.mockResolvedValueOnce(true);
+
+    await expect(
+      giftService.updateGift('gift-1', { giftAidStatus: 'needs_review' }),
+    ).rejects.toThrow(
+      'Gift Aid fields cannot be changed once a gift belongs to a submitted claim batch',
+    );
+
+    expect(twentyRequestMock).toHaveBeenCalledTimes(1);
+    expect(
+      giftAidClaimBatchService.refreshRelatedDraftBatchSummaries,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('refreshes related draft batch summaries when a gift is removed from a draft batch', async () => {
+    const sanitizedPayload = {
+      giftAidClaimBatchId: null,
+    } as giftValidation.GiftUpdatePayload;
+    jest
+      .spyOn(giftValidation, 'validateUpdateGiftPayload')
+      .mockReturnValue(sanitizedPayload);
+
+    twentyRequestMock
+      .mockResolvedValueOnce({
+        data: { gift: { id: 'gift-1', giftAidClaimBatchId: 'batch-1' } },
+      })
+      .mockResolvedValueOnce({
+        data: { updateGift: { id: 'gift-1' } },
+      })
+      .mockResolvedValueOnce({
+        data: { gift: { id: 'gift-1' } },
+      });
+
+    const response = await giftService.updateGift('gift-1', {
+      giftAidClaimBatchId: null,
+    });
+
+    expect(response).toEqual({ data: { updateGift: { id: 'gift-1' } } });
+    expect(twentyRequestMock).toHaveBeenNthCalledWith(
+      2,
+      'PATCH',
+      '/gifts/gift-1',
+      { giftAidClaimBatchId: null },
+      expect.any(String),
+    );
+    expect(
+      giftAidClaimBatchService.refreshRelatedDraftBatchSummaries,
+    ).toHaveBeenCalledWith(['batch-1', undefined]);
   });
 });

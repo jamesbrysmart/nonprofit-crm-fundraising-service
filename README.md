@@ -78,7 +78,12 @@ For the full auth flow and client refresh behavior, see `docs/ARCHITECTURE.md` (
 Environment values can be stored in `.env` (see `.env.example`) or injected via docker compose profiles.
 
 ### Development Commands
-- `npm run lint` / `npm run format` → ESLint + Prettier.
+- `npm run lint:diff` / `npm run format:diff` → targeted `oxlint` / Prettier checks for changed files.
+- `npm run lint:diff:fix` → targeted `oxlint --fix` for changed files.
+- `npm run lint:check` / `npm run format:check` → full non-mutating lint / formatting checks.
+- `lint:check` only runs `oxlint`; use `format:check` for Prettier, or `check:full` to run both.
+- `npm run lint` / `npm run format` → auto-fix aliases; use these only when you explicitly want file changes.
+- `npm run lint:eslint` → temporary fallback ESLint pass while we converge toward the Twenty app toolchain.
 - `npm run test`, `npm run test:watch`, `npm run test:e2e` → Jest suites (unit + e2e).
 - `npm run client:build`, `npm run client:preview` → Build/preview the React client assets.
 

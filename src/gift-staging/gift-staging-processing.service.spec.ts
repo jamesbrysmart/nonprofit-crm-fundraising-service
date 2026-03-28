@@ -10,6 +10,7 @@ import { NormalizedGiftCreatePayload } from '../gift/gift.types';
 import { GiftService } from '../gift/gift.service';
 import { RecurringAgreementService } from '../recurring-agreement/recurring-agreement.service';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidClaimBatchService } from '../gift-aid/gift-aid-claim-batch.service';
 import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
 import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 
@@ -56,6 +57,14 @@ describe('GiftStagingProcessingService (manual processing)', () => {
       (
         payload: NormalizedGiftCreatePayload,
       ) => Promise<NormalizedGiftCreatePayload>
+    >;
+  };
+  let giftAidClaimBatchService: {
+    attachGiftToCurrentDraftIfClaimable: jest.MockedFunction<
+      (
+        giftId: string,
+        payload: NormalizedGiftCreatePayload,
+      ) => Promise<void>
     >;
   };
 
@@ -120,6 +129,9 @@ describe('GiftStagingProcessingService (manual processing)', () => {
     giftAidDeclarationService = {
       ensureDeclarationForPayload: jest.fn(async (payload) => payload),
     };
+    giftAidClaimBatchService = {
+      attachGiftToCurrentDraftIfClaimable: jest.fn().mockResolvedValue(undefined),
+    };
 
     service = new GiftStagingProcessingService(
       giftStagingService,
@@ -128,6 +140,7 @@ describe('GiftStagingProcessingService (manual processing)', () => {
       giftService,
       recurringAgreementService,
       receiptPolicyService as unknown as ReceiptPolicyService,
+      giftAidClaimBatchService as unknown as GiftAidClaimBatchService,
       giftAidDeclarationService as unknown as GiftAidDeclarationService,
       giftAidPolicyService as unknown as GiftAidPolicyService,
     );
@@ -212,6 +225,9 @@ describe('GiftStagingProcessingService (manual processing)', () => {
     });
     expect(twentyRequestMock).toHaveBeenCalled();
     expect(markProcessedByIdMock).toHaveBeenCalledWith('stg-123', 'gift-200');
+    expect(
+      giftAidClaimBatchService.attachGiftToCurrentDraftIfClaimable,
+    ).toHaveBeenCalledWith('gift-200', basePayload);
   });
 
   it('returns error when gift is created but staging writeback fails', async () => {

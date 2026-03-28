@@ -70,6 +70,10 @@ export interface GiftRecord {
   contactName?: string;
   externalId?: string;
   status?: string;
+  giftAidStatus?: string;
+  giftAidReasonCode?: string;
+  giftAidClaimBatchId?: string;
+  giftAidDeclarationId?: string;
   giftPayoutId?: string;
   intakeSource?: string;
   receiptStatus?: string;
@@ -83,9 +87,15 @@ export interface GiftRecord {
 
 export interface GiftListParams {
   giftPayoutId?: string;
+  giftAidClaimBatchId?: string;
+  giftAidStatus?: string;
   limit?: number;
   search?: string;
   sort?: string;
+}
+
+export interface GiftUpdatePayload {
+  giftAidClaimBatchId?: string | null;
 }
 
 export async function fetchGifts(params: GiftListParams = {}): Promise<GiftRecord[]> {
@@ -95,6 +105,15 @@ export async function fetchGifts(params: GiftListParams = {}): Promise<GiftRecor
   }
   if (typeof params.giftPayoutId === 'string' && params.giftPayoutId.trim().length > 0) {
     queryParams.giftPayoutId = params.giftPayoutId.trim();
+  }
+  if (
+    typeof params.giftAidClaimBatchId === 'string' &&
+    params.giftAidClaimBatchId.trim().length > 0
+  ) {
+    queryParams.giftAidClaimBatchId = params.giftAidClaimBatchId.trim();
+  }
+  if (typeof params.giftAidStatus === 'string' && params.giftAidStatus.trim().length > 0) {
+    queryParams.giftAidStatus = params.giftAidStatus.trim();
   }
   if (typeof params.search === 'string' && params.search.trim().length > 0) {
     queryParams.search = params.search.trim();
@@ -118,4 +137,11 @@ export async function fetchGifts(params: GiftListParams = {}): Promise<GiftRecor
   return data
     .map((entry) => toGiftRecord(entry))
     .filter((record): record is GiftRecord => Boolean(record));
+}
+
+export async function updateGift(id: string, payload: GiftUpdatePayload): Promise<void> {
+  await fetchJson(`/api/fundraising/gifts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
 }

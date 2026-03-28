@@ -3,6 +3,7 @@ import {
   ensureCreateGiftResponse,
   validateCreateGiftPayload,
   validateCreateGiftStagingIntakePayload,
+  validateUpdateGiftPayload,
 } from './gift.validation';
 
 describe('gift.validation', () => {
@@ -152,6 +153,16 @@ describe('gift.validation', () => {
       });
 
       expect(result.contact).toBeUndefined();
+    });
+  });
+
+  describe('validateUpdateGiftPayload', () => {
+    it('preserves explicit null clear for giftAidClaimBatchId', () => {
+      const result = validateUpdateGiftPayload({
+        giftAidClaimBatchId: null,
+      });
+
+      expect(result.giftAidClaimBatchId).toBeNull();
     });
   });
 });

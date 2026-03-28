@@ -20,6 +20,7 @@ import type { NormalizedGiftCreatePayload } from '../gift/gift.types';
 import { GiftService } from '../gift/gift.service';
 import { RecurringAgreementService } from '../recurring-agreement/recurring-agreement.service';
 import { ReceiptPolicyService } from '../receipt/receipt-policy.service';
+import { GiftAidClaimBatchService } from '../gift-aid/gift-aid-claim-batch.service';
 import { GiftAidDeclarationService } from '../gift-aid/gift-aid-declaration.service';
 import { GiftAidPolicyService } from '../gift-aid/gift-aid-policy.service';
 
@@ -54,6 +55,7 @@ export class GiftStagingProcessingService {
     private readonly giftService: GiftService,
     private readonly recurringAgreementService: RecurringAgreementService,
     private readonly receiptPolicyService: ReceiptPolicyService,
+    private readonly giftAidClaimBatchService: GiftAidClaimBatchService,
     private readonly giftAidDeclarationService: GiftAidDeclarationService,
     private readonly giftAidPolicyService: GiftAidPolicyService,
   ) {}
@@ -363,6 +365,24 @@ export class GiftStagingProcessingService {
         stagingId,
         error: 'gift_api_failed',
       };
+    }
+
+    try {
+      await this.giftAidClaimBatchService.attachGiftToCurrentDraftIfClaimable(
+        giftId,
+        enrichedPayload,
+      );
+    } catch (error) {
+      this.structuredLogger.warn(
+        'Gift created but Gift Aid draft attachment failed',
+        {
+          event: 'gift_staging_process_claim_batch_attach_failed',
+          stagingId,
+          giftId,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+        this.logContext,
+      );
     }
 
     const writebackSucceeded = await this.giftStagingService.markProcessedById(

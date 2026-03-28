@@ -130,6 +130,22 @@ export const toGiftRecord = (entry: unknown): GiftRecord | null => {
     contactName,
     externalId: typeof record.externalId === 'string' ? record.externalId : undefined,
     status: typeof record.status === 'string' ? record.status : undefined,
+    giftAidStatus:
+      typeof record.giftAidStatus === 'string' && record.giftAidStatus.length > 0
+        ? record.giftAidStatus
+        : undefined,
+    giftAidReasonCode:
+      typeof record.giftAidReasonCode === 'string' && record.giftAidReasonCode.length > 0
+        ? record.giftAidReasonCode
+        : undefined,
+    giftAidClaimBatchId:
+      typeof record.giftAidClaimBatchId === 'string' && record.giftAidClaimBatchId.length > 0
+        ? record.giftAidClaimBatchId
+        : undefined,
+    giftAidDeclarationId:
+      typeof record.giftAidDeclarationId === 'string' && record.giftAidDeclarationId.length > 0
+        ? record.giftAidDeclarationId
+        : undefined,
     giftPayoutId:
       typeof record.giftPayoutId === 'string' && record.giftPayoutId.length > 0
         ? record.giftPayoutId

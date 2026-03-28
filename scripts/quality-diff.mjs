@@ -59,6 +59,14 @@ function filterByExt(files, exts) {
   return files.filter((file) => exts.some((ext) => file.endsWith(ext)));
 }
 
+function targetExtsForMode(mode) {
+  if (mode === 'prettier') {
+    return ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.json', '.md', '.yml', '.yaml'];
+  }
+
+  return ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
+}
+
 function runTool(command, args) {
   const result = spawnSync(command, args, { stdio: 'inherit' });
   process.exitCode = result.status ?? 1;
@@ -67,16 +75,29 @@ function runTool(command, args) {
 const mode = process.argv[2];
 const explicitBaseIndex = process.argv.indexOf('--base');
 const explicitBase = explicitBaseIndex >= 0 ? process.argv[explicitBaseIndex + 1] : null;
+const passthroughArgs = process.argv.slice(3).filter((arg, index, args) => {
+  if (arg === '--base') {
+    return false;
+  }
 
-if (!mode || (mode !== 'eslint' && mode !== 'prettier')) {
-  console.error('Usage: node scripts/quality-diff.mjs <eslint|prettier> [--base <ref>]');
+  if (index > 0 && args[index - 1] === '--base') {
+    return false;
+  }
+
+  return true;
+});
+
+if (!mode || (mode !== 'eslint' && mode !== 'oxlint' && mode !== 'prettier')) {
+  console.error(
+    'Usage: node scripts/quality-diff.mjs <eslint|oxlint|prettier> [tool args...] [--base <ref>]',
+  );
   process.exitCode = 2;
   process.exit();
 }
 
 const baseRef = explicitBase ?? pickBaseRef();
 const changed = filterExisting(listChangedFiles(baseRef));
-const targetFiles = filterByExt(changed, ['.ts', '.tsx']);
+const targetFiles = filterByExt(changed, targetExtsForMode(mode));
 
 if (targetFiles.length === 0) {
   console.log(`quality-diff: no matching files changed${baseRef ? ` vs ${baseRef}` : ''}`);
@@ -84,7 +105,9 @@ if (targetFiles.length === 0) {
 }
 
 if (mode === 'eslint') {
-  runTool('eslint', targetFiles);
+  runTool('eslint', [...passthroughArgs, ...targetFiles]);
+} else if (mode === 'oxlint') {
+  runTool('oxlint', ['-c', '.oxlintrc.json', ...passthroughArgs, ...targetFiles]);
 } else {
-  runTool('prettier', ['--check', ...targetFiles]);
+  runTool('prettier', [...passthroughArgs, '--check', ...targetFiles]);
 }
