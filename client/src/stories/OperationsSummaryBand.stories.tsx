@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useMemo, useState } from 'react';
+import { RecordWorkspaceControls } from '../components/operations-shell/RecordWorkspaceControls';
+import { RecordWorkspaceHeader } from '../components/operations-shell/RecordWorkspaceHeader';
 import { SummaryBand } from '../components/operations-shell/SummaryBand';
 import { FilterChipGroup } from '../components/ui/FilterChipGroup';
 import { InlineAlert } from '../components/ui/InlineAlert';
@@ -91,37 +93,33 @@ function SummaryBandPlayground(args: SummaryBandStoryArgs): JSX.Element {
             />
           ) : null}
 
-          <div className="f-flex f-flex-col sm:f-flex-row sm:f-items-start sm:f-justify-between f-gap-3">
-            <div className="f-space-y-1">
-              <p className="f-m-0 f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                {scopeLabel}
-              </p>
-              <h2 className="f-m-0 f-text-lg f-font-semibold f-text-ink">{scopeTitle}</h2>
-              <p className="f-m-0 f-text-sm f-text-slate-600">
-                Prioritize records that can move forward now, then resolve blockers.
-              </p>
-            </div>
-
-            <div className="f-flex f-gap-2 f-flex-wrap">
-              {args.scopeMode === 'parent' ? (
-                <button type="button" className="f-btn--ghost">
-                  Back to workspace
+          <RecordWorkspaceHeader
+            scopeLabel={scopeLabel}
+            title={scopeTitle}
+            description="Prioritize records that can move forward now, then resolve blockers."
+            actions={
+              <>
+                {args.scopeMode === 'parent' ? (
+                  <button type="button" className="f-btn--ghost">
+                    Back to workspace
+                  </button>
+                ) : (
+                  <button type="button" className="f-btn--secondary">
+                    Open parent record
+                  </button>
+                )}
+                {args.showBulkActions && args.scopeMode === 'parent' ? (
+                  <button type="button" className="f-btn--secondary">
+                    Bulk mark ready
+                  </button>
+                ) : null}
+                <button type="button" className="f-btn--primary">
+                  {args.scopeMode === 'parent' ? 'Process batch' : 'Add manual gift'}
                 </button>
-              ) : (
-                <button type="button" className="f-btn--secondary">
-                  Open parent record
-                </button>
-              )}
-              {args.showBulkActions && args.scopeMode === 'parent' ? (
-                <button type="button" className="f-btn--secondary">
-                  Bulk mark ready
-                </button>
-              ) : null}
-              <button type="button" className="f-btn--primary">
-                {args.scopeMode === 'parent' ? 'Process batch' : 'Add manual gift'}
-              </button>
-            </div>
-          </div>
+              </>
+            }
+            className="sm:f-flex-row sm:f-items-start sm:f-justify-between"
+          />
 
           <div className="f-grid f-grid-cols-1 sm:f-grid-cols-2 xl:f-grid-cols-4 f-gap-3">
             <MetricCard label="In scope" value={totalRecords} hint="Current working set" />
@@ -159,59 +157,61 @@ function SummaryBandPlayground(args: SummaryBandStoryArgs): JSX.Element {
               <p className="f-m-0 f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
                 Queue controls
               </p>
-              <div className="f-grid f-grid-cols-1 lg:f-grid-cols-5 f-gap-3">
-                <div className="lg:f-col-span-3 f-space-y-2">
-                  <FilterChipGroup
-                    items={[
-                      {
-                        id: 'all',
-                        label: 'All records',
-                        count: totalRecords,
-                        active: activeQueueFilter === 'all',
-                        onClick: () => setActiveQueueFilter('all'),
-                      },
-                      {
-                        id: 'actionable',
-                        label: 'Actionable',
-                        count: queueFilterCounts.actionable,
-                        active: activeQueueFilter === 'actionable',
-                        onClick: () => setActiveQueueFilter('actionable'),
-                      },
-                      {
-                        id: 'blocked',
-                        label: 'Blocked',
-                        count: queueFilterCounts.blocked,
-                        active: activeQueueFilter === 'blocked',
-                        onClick: () => setActiveQueueFilter('blocked'),
-                      },
-                      {
-                        id: 'recent',
-                        label: 'Recently updated',
-                        count: Math.min(totalRecords, 16),
-                        active: activeQueueFilter === 'recent',
-                        onClick: () => setActiveQueueFilter('recent'),
-                      },
-                    ]}
-                  />
-                  <div className="f-flex f-gap-2 f-flex-wrap">
-                    <button type="button" className="f-btn--ghost">
-                      Sort: Updated newest
-                    </button>
-                    <button type="button" className="f-btn--ghost">
-                      More filters
-                    </button>
+              <RecordWorkspaceControls
+                className="lg:f-grid-cols-[minmax(0,1.4fr)_minmax(220px,0.8fr)_minmax(220px,0.8fr)] f-gap-3"
+                filters={
+                  <div className="f-space-y-2">
+                    <FilterChipGroup
+                      items={[
+                        {
+                          id: 'all',
+                          label: 'All records',
+                          count: totalRecords,
+                          active: activeQueueFilter === 'all',
+                          onClick: () => setActiveQueueFilter('all'),
+                        },
+                        {
+                          id: 'actionable',
+                          label: 'Actionable',
+                          count: queueFilterCounts.actionable,
+                          active: activeQueueFilter === 'actionable',
+                          onClick: () => setActiveQueueFilter('actionable'),
+                        },
+                        {
+                          id: 'blocked',
+                          label: 'Blocked',
+                          count: queueFilterCounts.blocked,
+                          active: activeQueueFilter === 'blocked',
+                          onClick: () => setActiveQueueFilter('blocked'),
+                        },
+                        {
+                          id: 'recent',
+                          label: 'Recently updated',
+                          count: Math.min(totalRecords, 16),
+                          active: activeQueueFilter === 'recent',
+                          onClick: () => setActiveQueueFilter('recent'),
+                        },
+                      ]}
+                    />
+                    <div className="f-flex f-gap-2 f-flex-wrap">
+                      <button type="button" className="f-btn--ghost">
+                        Sort: Updated newest
+                      </button>
+                      <button type="button" className="f-btn--ghost">
+                        More filters
+                      </button>
+                    </div>
                   </div>
-                </div>
-
-                <div className="lg:f-col-span-2">
+                }
+                search={
                   <SearchBar
                     label={args.scopeMode === 'parent' ? 'Search in parent scope' : 'Search workspace'}
                     placeholder="Search by donor, record ID, or source"
                     value={search}
                     onChange={setSearch}
                   />
-                </div>
-              </div>
+                }
+              />
             </div>
           ) : null}
         </div>
