@@ -94,12 +94,17 @@ describe('GiftAidDeclarationService', () => {
     });
 
     expect(result?.id).toBe('decl-newer');
+    const [, path] = twentyApiService.request.mock.calls[0];
+    const decodedPath = decodeURIComponent(path as string);
+
     expect(twentyApiService.request).toHaveBeenCalledWith(
       'GET',
       expect.stringContaining('/giftAidDeclarations?'),
       undefined,
       GiftAidDeclarationService.name,
     );
+    expect(decodedPath).toContain('limit=100');
+    expect(decodedPath).toContain('filter=person.id[eq]:"person-1"');
   });
 
   it('allows historical coverage to support older gifts', async () => {

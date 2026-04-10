@@ -155,7 +155,10 @@ export class GiftService {
   }
 
   async listGifts(query: Record<string, unknown>): Promise<unknown> {
-    const path = this.buildPath('/gifts', query);
+    const path = this.buildPath('/gifts', {
+      ...this.stripUnsupportedFilterParams(query),
+      filter: this.buildTwentyFilterQuery(query),
+    });
     const response = await this.twentyApiService.request(
       'GET',
       path,
@@ -577,6 +580,61 @@ export class GiftService {
 
     const queryString = params.toString();
     return queryString ? `${basePath}?${queryString}` : basePath;
+  }
+
+  private stripUnsupportedFilterParams(
+    query: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const next = { ...query };
+    delete next.giftAidClaimBatchId;
+    delete next.giftAidStatus;
+    return next;
+  }
+
+  private buildTwentyFilterQuery(
+    query: Record<string, unknown>,
+  ): string | undefined {
+    const filters: string[] = [];
+
+    const existingFilter =
+      typeof query.filter === 'string' && query.filter.trim().length > 0
+        ? query.filter.trim()
+        : undefined;
+    if (existingFilter) {
+      filters.push(existingFilter);
+    }
+
+    const giftAidClaimBatchFilter = this.buildEqFilter(
+      'giftAidClaimBatchId',
+      this.normalizeQueryString(query.giftAidClaimBatchId),
+    );
+    if (giftAidClaimBatchFilter) {
+      filters.push(giftAidClaimBatchFilter);
+    }
+
+    const giftAidStatusFilter = this.buildEqFilter(
+      'giftAidStatus',
+      this.normalizeQueryString(query.giftAidStatus),
+    );
+    if (giftAidStatusFilter) {
+      filters.push(giftAidStatusFilter);
+    }
+
+    return filters.length > 0 ? filters.join(',') : undefined;
+  }
+
+  private buildEqFilter(field: string, value?: string): string | undefined {
+    if (!value) {
+      return undefined;
+    }
+
+    return `${field}[eq]:${JSON.stringify(value)}`;
+  }
+
+  private normalizeQueryString(value: unknown): string | undefined {
+    return typeof value === 'string' && value.trim().length > 0
+      ? value.trim()
+      : undefined;
   }
 
   private generateFallbackFingerprint(): string {

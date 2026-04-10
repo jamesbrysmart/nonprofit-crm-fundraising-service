@@ -66,6 +66,8 @@ export interface GiftRecord {
   name?: string;
   amount?: MoneyValue;
   giftDate?: string;
+  donorId?: string;
+  donorName?: string;
   contactId?: string;
   contactName?: string;
   externalId?: string;

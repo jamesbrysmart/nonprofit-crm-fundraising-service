@@ -1,5 +1,19 @@
 import type { CurrencyAmount, GiftPayoutRecord, GiftRecord } from '../api';
 
+type RelatedPersonSummary = {
+  id?: string;
+  name?: string;
+};
+
+function combineName(first: unknown, last: unknown): string | undefined {
+  const normalizedFirst =
+    typeof first === 'string' ? first.trim() : '';
+  const normalizedLast =
+    typeof last === 'string' ? last.trim() : '';
+  const combined = [normalizedFirst, normalizedLast].filter(Boolean).join(' ').trim();
+  return combined || undefined;
+}
+
 export const normalizeCurrencyField = (entry: unknown): CurrencyAmount | undefined => {
   if (!entry || typeof entry !== 'object') {
     return undefined;
@@ -95,21 +109,21 @@ export const toGiftRecord = (entry: unknown): GiftRecord | null => {
     return null;
   }
 
-  const contact = record.contact;
-  let contactName: string | undefined;
-  if (contact && typeof contact === 'object') {
-    const name = (contact as Record<string, unknown>).name;
-    if (name && typeof name === 'object') {
-      const nameRecord = name as Record<string, unknown>;
-      if (typeof nameRecord.fullName === 'string' && nameRecord.fullName.trim().length > 0) {
-        contactName = nameRecord.fullName.trim();
-      } else {
-        const first = typeof nameRecord.firstName === 'string' ? nameRecord.firstName.trim() : '';
-        const last = typeof nameRecord.lastName === 'string' ? nameRecord.lastName.trim() : '';
-        contactName = [first, last].filter(Boolean).join(' ').trim() || undefined;
-      }
-    }
-  }
+  const donor = extractRelatedPersonSummary(record.donor);
+  const contact = extractRelatedPersonSummary(record.contact);
+  const donorId =
+    typeof record.donorId === 'string' && record.donorId.trim().length > 0
+      ? record.donorId.trim()
+      : donor.id;
+  const contactId =
+    typeof record.contactId === 'string' && record.contactId.trim().length > 0
+      ? record.contactId.trim()
+      : donorId ?? contact.id;
+  const donorName =
+    donor.name ??
+    combineName(record.donorFirstName, record.donorLastName) ??
+    contact.name;
+  const contactName = contact.name ?? donorName;
 
   const amount =
     record.amount && typeof record.amount === 'object'
@@ -126,7 +140,9 @@ export const toGiftRecord = (entry: unknown): GiftRecord | null => {
         : typeof record.date === 'string'
           ? record.date
           : undefined,
-    contactId: typeof record.contactId === 'string' ? record.contactId : undefined,
+    donorId,
+    donorName,
+    contactId,
     contactName,
     externalId: typeof record.externalId === 'string' ? record.externalId : undefined,
     status: typeof record.status === 'string' ? record.status : undefined,
@@ -184,3 +200,45 @@ export const toGiftRecord = (entry: unknown): GiftRecord | null => {
         : undefined,
   };
 };
+
+function extractRelatedPersonSummary(value: unknown): RelatedPersonSummary {
+  if (!value || typeof value !== 'object') {
+    return {};
+  }
+
+  const record = value as Record<string, unknown>;
+  const id =
+    typeof record.id === 'string' && record.id.trim().length > 0
+      ? record.id.trim()
+      : undefined;
+  const name = record.name;
+  if (!name || typeof name !== 'object') {
+    return { id };
+  }
+
+  const nameRecord = name as Record<string, unknown>;
+  if (
+    typeof nameRecord.fullName === 'string' &&
+    nameRecord.fullName.trim().length > 0
+  ) {
+    return {
+      id,
+      name: nameRecord.fullName.trim(),
+    };
+  }
+
+  const first =
+    typeof nameRecord.firstName === 'string'
+      ? nameRecord.firstName.trim()
+      : '';
+  const last =
+    typeof nameRecord.lastName === 'string'
+      ? nameRecord.lastName.trim()
+      : '';
+  const combined = [first, last].filter(Boolean).join(' ').trim();
+
+  return {
+    id,
+    name: combined || undefined,
+  };
+}

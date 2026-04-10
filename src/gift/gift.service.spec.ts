@@ -629,6 +629,49 @@ describe('GiftService - staging auto process', () => {
     ).toHaveBeenCalledWith(['batch-1', 'batch-1']);
   });
 
+  it('translates Gift Aid list params into a Twenty filter query', async () => {
+    twentyRequestMock.mockResolvedValueOnce({
+      data: { gifts: [] },
+    });
+
+    await giftService.listGifts({
+      giftAidClaimBatchId: 'batch-1',
+      giftAidStatus: 'needs_review',
+      limit: 25,
+      sort: 'giftDate:desc',
+    });
+
+    const [, path] = twentyRequestMock.mock.calls[0];
+    const decodedPath = decodeURIComponent(path);
+
+    expect(decodedPath).toContain('/gifts?');
+    expect(decodedPath).toContain('limit=25');
+    expect(decodedPath).toContain('sort=giftDate:desc');
+    expect(decodedPath).toContain(
+      'filter=giftAidClaimBatchId[eq]:"batch-1",giftAidStatus[eq]:"needs_review"',
+    );
+    expect(decodedPath).not.toContain('giftAidClaimBatchId=');
+    expect(decodedPath).not.toContain('giftAidStatus=');
+  });
+
+  it('preserves an existing filter when adding Gift Aid list filters', async () => {
+    twentyRequestMock.mockResolvedValueOnce({
+      data: { gifts: [] },
+    });
+
+    await giftService.listGifts({
+      filter: 'receiptStatus[eq]:"pending"',
+      giftAidClaimBatchId: 'batch-1',
+    });
+
+    const [, path] = twentyRequestMock.mock.calls[0];
+    const decodedPath = decodeURIComponent(path);
+
+    expect(decodedPath).toContain(
+      'filter=receiptStatus[eq]:"pending",giftAidClaimBatchId[eq]:"batch-1"',
+    );
+  });
+
   it('blocks Gift Aid field edits when the gift belongs to a submitted batch', async () => {
     const sanitizedPayload = {
       giftAidStatus: 'needs_review',
