@@ -416,31 +416,6 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('--- Setting up Fundraising Capability Object ---');
-  const fundraisingCapabilityObjectId = await ensureObject({
-    nameSingular: 'fundraisingCapability',
-    namePlural: 'fundraisingCapabilities',
-    labelSingular: 'Fundraising Capability',
-    labelPlural: 'Fundraising Capabilities',
-    icon: 'IconToggleLeft',
-    description:
-      'Workspace-scoped capability registry for optional fundraising modules and enhancements.',
-  });
-
-  const fundraisingCapabilityFields = [
-    { name: 'key', label: 'Key', type: 'TEXT' },
-    { name: 'isEnabled', label: 'Is Enabled', type: 'BOOLEAN' },
-  ];
-
-  for (const field of fundraisingCapabilityFields) {
-    await createField({
-      objectMetadataId: fundraisingCapabilityObjectId,
-      name: field.name,
-      label: field.label,
-      type: field.type,
-    });
-  }
-
   console.log('--- Setting up Fund Object ---');
   const fundObjectId = await ensureObject({
     nameSingular: 'fund',

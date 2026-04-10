@@ -101,7 +101,7 @@ const DEMO_CAMPAIGN = {
   },
   activeAppeal: {
     name: 'End Sewage Pollution',
-    startDate: '2026-03-01',
+    startDate: '2026-03-22',
     endDate: '2026-05-31',
     appealType: 'public_campaign',
     description: 'A public appeal to end sewage pollution and protect river health across the UK.',
@@ -112,12 +112,12 @@ const DEMO_CAMPAIGN = {
       {
         countSolicited: 2200,
         source: 'Launch email audience',
-        capturedAt: '2026-03-02T09:00:00.000Z',
+        capturedAt: '2026-03-23T09:00:00.000Z',
       },
       {
         countSolicited: 4800,
         source: 'Weekend donation portal traffic',
-        capturedAt: '2026-03-08T19:00:00.000Z',
+        capturedAt: '2026-03-29T19:00:00.000Z',
       },
     ],
     rollups: {
@@ -126,7 +126,7 @@ const DEMO_CAMPAIGN = {
       donorCount: 118,
       responseRate: 0.025,
       costPerPound: 0.67,
-      lastGiftAt: '2026-03-09',
+      lastGiftAt: '2026-03-30',
     },
   },
   household: {
@@ -180,10 +180,10 @@ const DEMO_CAMPAIGN = {
     payouts: [
       {
         key: 'stripeSettled',
-        name: 'End Sewage Pollution Stripe Payout - Weekend settled',
-        payoutReference: 'STRIPE-ESP-20260309-01',
+        name: 'End Sewage Pollution Stripe Payout - Recent weekend settled',
+        payoutReference: 'STRIPE-ESP-20260330-01',
         sourceSystem: 'stripe',
-        depositDate: '2026-03-09',
+        depositDate: '2026-03-30',
         depositGrossAmount: buildAmount(695, 'GBP'),
         depositFeeAmount: buildAmount(15, 'GBP'),
         depositNetAmount: buildAmount(680, 'GBP'),
@@ -193,15 +193,15 @@ const DEMO_CAMPAIGN = {
         matchedFeeAmount: buildAmount(15, 'GBP'),
         matchedGiftCount: 4,
         pendingStagingCount: 0,
-        confirmedAt: '2026-03-09T10:45:00.000Z',
+        confirmedAt: '2026-03-30T10:45:00.000Z',
         note: 'Weekend portal gifts already reconciled against the End Sewage Pollution campaign.',
       },
       {
         key: 'stripePending',
         name: 'End Sewage Pollution Stripe Payout - Weekend review pending',
-        payoutReference: 'STRIPE-ESP-20260310-02',
+        payoutReference: 'STRIPE-ESP-20260331-02',
         sourceSystem: 'stripe',
-        depositDate: '2026-03-10',
+        depositDate: '2026-03-31',
         depositGrossAmount: buildAmount(660, 'GBP'),
         depositFeeAmount: buildAmount(14, 'GBP'),
         depositNetAmount: buildAmount(646, 'GBP'),
@@ -221,7 +221,7 @@ const DEMO_CAMPAIGN = {
         amount: buildAmount(125, 'GBP'),
         paymentMethod: 'card',
         intakeSource: 'portal',
-        giftDate: '2026-03-08',
+        giftDate: '2026-03-29',
         externalId: 'demo-esp-weekend-tom-01',
         payoutKey: 'stripeSettled',
       },
@@ -231,7 +231,7 @@ const DEMO_CAMPAIGN = {
         amount: buildAmount(60, 'GBP'),
         paymentMethod: 'card',
         intakeSource: 'portal',
-        giftDate: '2026-03-08',
+        giftDate: '2026-03-29',
         externalId: 'demo-esp-weekend-nadia-01',
         payoutKey: 'stripeSettled',
       },
@@ -241,7 +241,7 @@ const DEMO_CAMPAIGN = {
         amount: buildAmount(250, 'GBP'),
         paymentMethod: 'card',
         intakeSource: 'portal',
-        giftDate: '2026-03-08',
+        giftDate: '2026-03-29',
         externalId: 'demo-esp-weekend-amelia-01',
         payoutKey: 'stripeSettled',
       },
@@ -251,7 +251,7 @@ const DEMO_CAMPAIGN = {
         amount: buildAmount(260, 'GBP'),
         paymentMethod: 'card',
         intakeSource: 'portal',
-        giftDate: '2026-03-08',
+        giftDate: '2026-03-29',
         externalId: 'demo-esp-weekend-george-01',
         payoutKey: 'stripeSettled',
       },
@@ -261,7 +261,7 @@ const DEMO_CAMPAIGN = {
         amount: buildAmount(140, 'GBP'),
         paymentMethod: 'card',
         intakeSource: 'portal',
-        giftDate: '2026-03-08',
+        giftDate: '2026-03-29',
         externalId: 'demo-esp-weekend-priya-01',
         payoutKey: 'stripePending',
       },
@@ -271,7 +271,7 @@ const DEMO_CAMPAIGN = {
         amount: buildAmount(155, 'GBP'),
         paymentMethod: 'card',
         intakeSource: 'portal',
-        giftDate: '2026-03-08',
+        giftDate: '2026-03-29',
         externalId: 'demo-esp-weekend-amelia-02',
         payoutKey: 'stripePending',
       },
@@ -281,7 +281,7 @@ const DEMO_CAMPAIGN = {
         amount: buildAmount(125, 'GBP'),
         paymentMethod: 'card',
         intakeSource: 'portal',
-        giftDate: '2026-03-08',
+        giftDate: '2026-03-29',
         externalId: 'demo-esp-weekend-george-02',
         payoutKey: 'stripePending',
       },
@@ -302,7 +302,7 @@ const DEMO_CAMPAIGN = {
           donorEmail: 'tom.weaver@example.org',
           amount: buildAmount(125, 'GBP'),
           paymentMethod: 'card',
-          giftDate: '2026-03-08',
+          giftDate: '2026-03-29',
           intakeSource: 'portal',
           externalId: 'esp-weekend-ready-existing-donor',
           sourceFingerprint: 'esp-weekend-ready-existing-donor',
@@ -316,7 +316,7 @@ const DEMO_CAMPAIGN = {
         payload: {
           amount: buildAmount(85, 'GBP'),
           paymentMethod: 'card',
-          giftDate: '2026-03-08',
+          giftDate: '2026-03-29',
           intakeSource: 'portal',
           externalId: 'esp-weekend-needs-review-donor',
           sourceFingerprint: 'esp-weekend-needs-review-donor',
@@ -332,7 +332,7 @@ const DEMO_CAMPAIGN = {
           donorEmail: 'nadia.hussain@example.org',
           amount: buildAmount(60, 'GBP'),
           paymentMethod: 'card',
-          giftDate: '2026-03-08',
+          giftDate: '2026-03-29',
           intakeSource: 'portal',
           externalId: 'esp-weekend-duplicate-blocked',
           sourceFingerprint: 'esp-weekend-duplicate-blocked',
@@ -360,7 +360,7 @@ const DEMO_CAMPAIGN = {
         payload: {
           amount: buildAmount(250, 'GBP'),
           paymentMethod: 'card',
-          giftDate: '2026-03-08',
+          giftDate: '2026-03-29',
           intakeSource: 'portal',
           externalId: 'esp-weekend-process-failed',
           sourceFingerprint: 'esp-weekend-process-failed',
@@ -371,6 +371,283 @@ const DEMO_CAMPAIGN = {
       },
     ],
   },
+};
+
+const GIFT_AID_DEMO = {
+  draftBatch: {
+    periodLabel: 'March 2026 draft claim',
+    notes:
+      'Walkthrough fixture: current Gift Aid draft claim for the End Sewage Pollution campaign.',
+  },
+  donors: [
+    {
+      email: 'charlotte.pembroke@example.org',
+      declarationStatus: 'active',
+      declarationDate: '2024-11-22',
+      coverageScope: 'past_and_future',
+      source: 'paper_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '14 Riverside Close',
+        addressCity: 'Bristol',
+        addressState: 'Bristol',
+        addressPostcode: 'BS1 4ST',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'tom.weaver@example.org',
+      declarationStatus: 'active',
+      declarationDate: '2026-03-23',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '18 River Lane',
+        addressCity: 'Bath',
+        addressState: 'Bath and North East Somerset',
+        addressPostcode: 'BA1 5NJ',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'nadia.hussain@example.org',
+      declarationStatus: 'active',
+      declarationDate: '2026-03-24',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '9 Quarry Street',
+        addressCity: 'Leeds',
+        addressState: 'West Yorkshire',
+        addressPostcode: 'LS2 7PD',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'george.lewis@example.org',
+      declarationStatus: 'active',
+      declarationDate: '2026-03-25',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '42 King Street',
+        addressCity: 'Manchester',
+        addressState: 'Greater Manchester',
+        addressPostcode: 'M2 4WU',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'priya.shah@example.org',
+      declarationStatus: 'active',
+      declarationDate: '2026-03-25',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '3 Victoria Terrace',
+        addressCity: 'Birmingham',
+        addressState: 'West Midlands',
+        addressPostcode: 'B1 3HG',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'maya.green@example.org',
+      firstName: 'Maya',
+      lastName: 'Green',
+      declarationStatus: 'active',
+      declarationDate: '2026-03-26',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '27 Orchard Way',
+        addressCity: 'Oxford',
+        addressState: 'Oxfordshire',
+        addressPostcode: 'OX1 2JD',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'harper.wells@example.org',
+      firstName: 'Harper',
+      lastName: 'Wells',
+      declarationStatus: 'active',
+      declarationDate: '2026-03-27',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '88 Elm Row',
+        addressCity: 'York',
+        addressState: 'North Yorkshire',
+        addressPostcode: 'YO1 6BX',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'daniel.morris@example.org',
+      firstName: 'Daniel',
+      lastName: 'Morris',
+      declarationStatus: 'active',
+      declarationDate: '2026-03-28',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      mailingAddress: {
+        addressStreet1: '11 Cathedral Road',
+        addressCity: 'Cardiff',
+        addressState: 'Cardiff',
+        addressPostcode: 'CF11 9HA',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'amelia.reed@example.org',
+      declarationStatus: 'insufficient',
+      declarationDate: '2026-03-24',
+      coverageScope: 'past_and_future',
+      source: 'campaign_form',
+      textVersion: 'uk-gift-aid-v1',
+      statusReason: 'declaration_insufficient',
+      mailingAddress: {
+        addressStreet1: '6 Willow Court',
+        addressCity: 'Bristol',
+        addressState: 'Bristol',
+        addressPostcode: '',
+        addressCountry: 'GB',
+      },
+    },
+    {
+      email: 'olivia.walker@example.org',
+      firstName: 'Olivia',
+      lastName: 'Walker',
+      declarationStatus: 'none',
+      mailingAddress: {
+        addressStreet1: '53 Market Street',
+        addressCity: 'Exeter',
+        addressState: 'Devon',
+        addressPostcode: 'EX4 3LQ',
+        addressCountry: 'GB',
+      },
+    },
+  ],
+  existingGiftUpdates: [
+    {
+      externalId: 'demo-esp-weekend-tom-01',
+      donorEmail: 'tom.weaver@example.org',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      externalId: 'demo-esp-weekend-nadia-01',
+      donorEmail: 'nadia.hussain@example.org',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      externalId: 'demo-esp-weekend-george-01',
+      donorEmail: 'george.lewis@example.org',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      externalId: 'demo-esp-weekend-george-02',
+      donorEmail: 'george.lewis@example.org',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      externalId: 'demo-esp-weekend-priya-01',
+      donorEmail: 'priya.shah@example.org',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      externalId: 'demo-esp-weekend-amelia-01',
+      donorEmail: 'amelia.reed@example.org',
+      giftAidStatus: 'needs_review',
+      giftAidReasonCode: 'declaration_insufficient',
+      inDraft: true,
+    },
+  ],
+  newGifts: [
+    {
+      name: 'Charlotte Pembroke - End Sewage Pollution leadership gift',
+      donorEmail: 'charlotte.pembroke@example.org',
+      amount: 350,
+      paymentMethod: 'bank_transfer',
+      giftDate: '2026-03-27',
+      externalId: 'demo-ga-charlotte-01',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      name: 'Maya Green - End Sewage Pollution weekend gift',
+      donorEmail: 'maya.green@example.org',
+      amount: 42,
+      paymentMethod: 'card',
+      giftDate: '2026-03-29',
+      externalId: 'demo-ga-maya-01',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      name: 'Harper Wells - End Sewage Pollution weekend gift',
+      donorEmail: 'harper.wells@example.org',
+      amount: 95,
+      paymentMethod: 'card',
+      giftDate: '2026-03-29',
+      externalId: 'demo-ga-harper-01',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      name: 'Daniel Morris - End Sewage Pollution campaign gift',
+      donorEmail: 'daniel.morris@example.org',
+      amount: 110,
+      paymentMethod: 'direct_debit',
+      giftDate: '2026-03-30',
+      externalId: 'demo-ga-daniel-01',
+      giftAidStatus: 'claimable',
+      giftAidReasonCode: 'valid_declaration_present',
+      inDraft: true,
+    },
+    {
+      name: 'Olivia Walker - End Sewage Pollution weekend gift',
+      donorEmail: 'olivia.walker@example.org',
+      amount: 85,
+      paymentMethod: 'card',
+      giftDate: '2026-03-29',
+      externalId: 'demo-ga-olivia-01',
+      giftAidStatus: 'needs_review',
+      giftAidReasonCode: 'no_declaration_on_file',
+      inDraft: false,
+    },
+    {
+      name: 'Olivia Walker - End Sewage Pollution follow-up gift',
+      donorEmail: 'olivia.walker@example.org',
+      amount: 35,
+      paymentMethod: 'card',
+      giftDate: '2026-03-30',
+      externalId: 'demo-ga-olivia-02',
+      giftAidStatus: 'needs_review',
+      giftAidReasonCode: 'no_declaration_on_file',
+      inDraft: false,
+    },
+  ],
 };
 
 const COUNTS = {
@@ -686,7 +963,7 @@ async function requestJson({ method, url, body, headers, limiter }) {
     let parsed;
     try {
       parsed = text ? JSON.parse(text) : undefined;
-    } catch (error) {
+    } catch {
       parsed = undefined;
     }
 
@@ -744,6 +1021,34 @@ async function batchCreate({ baseUrl, endpoint, items, limiter, label }) {
     results.push(...created);
   }
   return results;
+}
+
+async function createCoreRecord({ baseUrl, endpoint, payload, limiter }) {
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${API_KEY}`,
+  };
+  return requestJson({
+    method: 'POST',
+    url: `${baseUrl}/${endpoint}`,
+    body: payload,
+    headers,
+    limiter,
+  });
+}
+
+async function updateCoreRecord({ baseUrl, endpoint, id, payload, limiter }) {
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${API_KEY}`,
+  };
+  return requestJson({
+    method: 'PATCH',
+    url: `${baseUrl}/${endpoint}/${encodeURIComponent(id)}`,
+    body: payload,
+    headers,
+    limiter,
+  });
 }
 
 async function fetchCoreRecords({ baseUrl, endpoint, limiter, limit = 500 }) {
@@ -861,6 +1166,30 @@ function extractCreatedId(response, pathLabel) {
   return id.trim();
 }
 
+function extractCoreCreateRecord(response, objectName) {
+  const singular = response?.data?.[objectName];
+  if (singular && typeof singular === 'object') {
+    return singular;
+  }
+
+  const createKey = `create${objectName.charAt(0).toUpperCase()}${objectName.slice(1)}`;
+  const created = response?.data?.[createKey];
+  if (created && typeof created === 'object') {
+    return created;
+  }
+
+  return undefined;
+}
+
+function primaryEmailOf(person) {
+  const email = person?.emails?.primaryEmail;
+  return typeof email === 'string' && email.trim().length > 0 ? email.trim().toLowerCase() : undefined;
+}
+
+function sumAmountMicros(gifts) {
+  return gifts.reduce((sum, gift) => sum + toMicros(gift.amount ?? 0), 0);
+}
+
 function buildHouseholds(count) {
   return Array.from({ length: count }, (_, i) => {
     const lastName = randomChoice(lastNames);
@@ -935,22 +1264,15 @@ function buildCompanies(count) {
 
 function buildOpportunities(count, companyIds, personIds) {
   const opportunities = [];
-  const stages = [
-    { stage: 'NEW', count: 6 },
-    { stage: 'APPLIED', count: 4 },
-    { stage: 'WON', count: 8 },
-    { stage: 'LOST', count: 5 },
-    { stage: 'WITHDRAWN', count: 2 },
-  ];
-  const stageList = stages.flatMap((entry) => Array(entry.count).fill(entry.stage));
   for (let i = 0; i < count; i += 1) {
-    const stage = stageList[i] || 'NEW';
     const opportunityType = i % 2 === 0 ? 'grant' : 'major_gift';
     const currency = pickCurrency();
     const amountValue = randomInt(1000, 20000);
     opportunities.push({
       name: `Seed Opportunity ${i + 1}`,
-      stage,
+      // Keep demo opportunities on the live-safe default stage until we
+      // intentionally realign this seed script with the current CRM pipeline.
+      stage: 'NEW',
       opportunityType,
       amount: buildAmount(amountValue, currency),
       closeDate: formatDate(randomSeasonalDate()),
@@ -1147,6 +1469,167 @@ function buildStagingPayloads(count, donorIds, appealIds, fundIds, recurringIds,
     staging.push(base);
   }
   return staging;
+}
+
+async function seedGiftAidDemoData({
+  baseUrl,
+  limiter,
+  fundId,
+  appealId,
+  personIdsByEmail,
+  existingGiftIdByExternalId,
+}) {
+  const declarationIdByEmail = new Map();
+
+  for (const donor of GIFT_AID_DEMO.donors) {
+    const personId = personIdsByEmail.get(donor.email);
+    if (!personId) {
+      throw new Error(`Missing Gift Aid demo donor ${donor.email}`);
+    }
+
+    await updateCoreRecord({
+      baseUrl,
+      endpoint: 'people',
+      id: personId,
+      payload: {
+        mailingAddress: donor.mailingAddress,
+      },
+      limiter,
+    });
+
+    if (donor.declarationStatus === 'none') {
+      continue;
+    }
+
+    const response = await createCoreRecord({
+      baseUrl,
+      endpoint: 'giftAidDeclarations',
+      payload: {
+        personId,
+        status: donor.declarationStatus,
+        statusReason: donor.statusReason,
+        declarationDate: donor.declarationDate,
+        coverageScope: donor.coverageScope,
+        source: donor.source,
+        textVersion: donor.textVersion,
+        notes: `Gift Aid walkthrough fixture for ${donor.email}`,
+      },
+      limiter,
+    });
+
+    const declarationId = extractCoreCreateRecord(response, 'giftAidDeclaration')?.id;
+    if (!declarationId) {
+      throw new Error(`Failed to create Gift Aid declaration for ${donor.email}`);
+    }
+    declarationIdByEmail.set(donor.email, declarationId);
+  }
+
+  const batchResponse = await createCoreRecord({
+    baseUrl,
+    endpoint: 'giftAidClaimBatches',
+    payload: {
+      status: 'draft',
+      periodLabel: GIFT_AID_DEMO.draftBatch.periodLabel,
+      giftCount: 0,
+      totalAmount: buildAmount(0, 'GBP'),
+      hasBlockingIssues: false,
+      blockingIssueCount: 0,
+      notes: GIFT_AID_DEMO.draftBatch.notes,
+    },
+    limiter,
+  });
+  const claimBatchId = extractCoreCreateRecord(batchResponse, 'giftAidClaimBatch')?.id;
+  if (!claimBatchId) {
+    throw new Error('Failed to create Gift Aid draft claim batch');
+  }
+
+  const evaluatedAt = '2026-03-30T09:30:00.000Z';
+
+  for (const gift of GIFT_AID_DEMO.existingGiftUpdates) {
+    const giftId = existingGiftIdByExternalId.get(gift.externalId);
+    if (!giftId) {
+      throw new Error(`Missing existing demo gift ${gift.externalId}`);
+    }
+    await updateCoreRecord({
+      baseUrl,
+      endpoint: 'gifts',
+      id: giftId,
+      payload: {
+        giftAidStatus: gift.giftAidStatus,
+        giftAidReasonCode: gift.giftAidReasonCode,
+        giftAidDecisionSource: 'system',
+        giftAidDeclarationId: declarationIdByEmail.get(gift.donorEmail),
+        giftAidClaimBatchId: gift.inDraft ? claimBatchId : undefined,
+        giftAidLastEvaluatedAt: evaluatedAt,
+      },
+      limiter,
+    });
+  }
+
+  const createdGiftAidGifts = await batchCreate({
+    baseUrl,
+    endpoint: 'gifts',
+    items: GIFT_AID_DEMO.newGifts.map((gift) => {
+      const donorId = personIdsByEmail.get(gift.donorEmail);
+      if (!donorId) {
+        throw new Error(`Missing Gift Aid gift donor ${gift.donorEmail}`);
+      }
+      return {
+        name: gift.name,
+        donorId,
+        appealId: appealId,
+        fundId: fundId,
+        amount: buildAmount(gift.amount, 'GBP'),
+        paymentMethod: gift.paymentMethod,
+        intakeSource: 'portal',
+        giftDate: gift.giftDate,
+        externalId: gift.externalId,
+        giftAidStatus: gift.giftAidStatus,
+        giftAidReasonCode: gift.giftAidReasonCode,
+        giftAidDecisionSource: 'system',
+        giftAidDeclarationId: declarationIdByEmail.get(gift.donorEmail),
+        giftAidClaimBatchId: gift.inDraft ? claimBatchId : undefined,
+        giftAidLastEvaluatedAt: evaluatedAt,
+      };
+    }),
+    limiter,
+    label: 'Gifts',
+  });
+
+  const inDraftGifts = [
+    ...GIFT_AID_DEMO.existingGiftUpdates.filter((gift) => gift.inDraft).map((gift) => ({
+      amount: DEMO_CAMPAIGN.reconciliation.gifts.find(
+        (candidate) => candidate.externalId === gift.externalId,
+      )?.amount.amountMicros
+        ? DEMO_CAMPAIGN.reconciliation.gifts.find(
+            (candidate) => candidate.externalId === gift.externalId,
+          ).amount.amountMicros / 1_000_000
+        : 0,
+      status: gift.giftAidStatus,
+    })),
+    ...GIFT_AID_DEMO.newGifts
+      .filter((gift) => gift.inDraft)
+      .map((gift) => ({ amount: gift.amount, status: gift.giftAidStatus })),
+  ];
+
+  await updateCoreRecord({
+    baseUrl,
+    endpoint: 'giftAidClaimBatches',
+    id: claimBatchId,
+    payload: {
+      giftCount: inDraftGifts.length,
+      totalAmount: buildAmount(sumAmountMicros(inDraftGifts.map((gift) => ({ amount: gift.amount }))) / 1_000_000, 'GBP'),
+      hasBlockingIssues: inDraftGifts.some((gift) => gift.status !== 'claimable'),
+      blockingIssueCount: inDraftGifts.filter((gift) => gift.status !== 'claimable').length,
+    },
+    limiter,
+  });
+
+  return {
+    claimBatchId,
+    declarationCount: declarationIdByEmail.size,
+    createdGiftCount: createdGiftAidGifts.length,
+  };
 }
 
 function applyStagingBlockers(payload, counts) {
@@ -1371,20 +1854,38 @@ async function main() {
     limiter: coreLimiter,
     label: 'Households',
   });
-  const demoHouseholdId = demoHouseholdsCreated[0]?.id;
+  let demoHouseholdId = demoHouseholdsCreated[0]?.id;
+  if (!demoHouseholdId) {
+    const existingHouseholds = await fetchCoreRecords({
+      baseUrl: coreBase,
+      endpoint: 'households',
+      limiter: coreLimiter,
+      limit: 2000,
+    });
+    demoHouseholdId = existingHouseholds.find(
+      (household) => household?.name === DEMO_CAMPAIGN.household.name,
+    )?.id;
+  }
   if (!demoHouseholdId) {
     throw new Error('Failed to create the Pembroke demo household');
   }
 
+  const additionalGiftAidPeople = GIFT_AID_DEMO.donors
+    .filter((donor) => donor.firstName && donor.lastName)
+    .map((donor) => ({
+      firstName: donor.firstName,
+      lastName: donor.lastName,
+      email: donor.email,
+    }));
   const demoNamedPeople = [
     ...DEMO_CAMPAIGN.supporters,
     ...DEMO_CAMPAIGN.reconciliationDonors,
+    ...additionalGiftAidPeople,
   ];
-  const demoPeopleCreated = await batchCreate({
-    baseUrl: coreBase,
-    endpoint: 'people',
-    items: [
-      {
+  const demoPersonSeedConfigs = [
+    {
+      logicalEmail: DEMO_CAMPAIGN.donor.email,
+      payload: {
         name: {
           firstName: DEMO_CAMPAIGN.donor.firstName,
           lastName: DEMO_CAMPAIGN.donor.lastName,
@@ -1395,7 +1896,10 @@ async function main() {
         mailingAddress: DEMO_CAMPAIGN.household.mailingAddress,
         householdId: demoHouseholdId,
       },
-      ...demoNamedPeople.map((person) => ({
+    },
+    ...demoNamedPeople.map((person) => ({
+      logicalEmail: person.email,
+      payload: {
         name: {
           firstName: person.firstName,
           lastName: person.lastName,
@@ -1404,20 +1908,99 @@ async function main() {
           primaryEmail: person.email,
         },
         mailingAddress: randomAddress(),
-      })),
-    ],
+      },
+    })),
+  ];
+  const demoPeopleCreated = await batchCreate({
+    baseUrl: coreBase,
+    endpoint: 'people',
+    items: demoPersonSeedConfigs.map((config) => config.payload),
     limiter: coreLimiter,
     label: 'People',
   });
-  const charlottePembrokeId = demoPeopleCreated[0]?.id;
+  const demoPeopleByEmail = new Map();
+  for (const person of demoPeopleCreated) {
+    const email = primaryEmailOf(person);
+    if (email && person?.id) {
+      demoPeopleByEmail.set(email, person.id);
+    }
+  }
+  const missingDemoEmails = [
+    DEMO_CAMPAIGN.donor.email,
+    ...demoNamedPeople.map((person) => person.email),
+  ].filter((email) => !demoPeopleByEmail.has(email.toLowerCase()));
+  if (missingDemoEmails.length > 0) {
+    const existingPeople = await fetchCoreRecords({
+      baseUrl: coreBase,
+      endpoint: 'people',
+      limiter: coreLimiter,
+      limit: 5000,
+    });
+    for (const person of existingPeople) {
+      const email = primaryEmailOf(person);
+      if (email && missingDemoEmails.includes(email)) {
+        demoPeopleByEmail.set(email, person.id);
+      }
+    }
+  }
+  if (missingDemoEmails.length > 0) {
+    for (const email of missingDemoEmails) {
+      if (demoPeopleByEmail.has(email)) {
+        continue;
+      }
+      const config = demoPersonSeedConfigs.find(
+        (candidate) => candidate.logicalEmail.toLowerCase() === email,
+      );
+      if (!config) {
+        continue;
+      }
+      const [localPart, domainPart] = email.split('@');
+      const fallbackSuffix = `seed-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const fallbackResponse = await batchCreate({
+        baseUrl: coreBase,
+        endpoint: 'people',
+        items: [
+          {
+            ...config.payload,
+            emails: {
+              primaryEmail: `${localPart}+${fallbackSuffix}@${domainPart}`,
+            },
+          },
+        ],
+        limiter: coreLimiter,
+        label: 'People',
+      });
+      const fallbackId = fallbackResponse[0]?.id;
+      if (fallbackId) {
+        demoPeopleByEmail.set(email, fallbackId);
+      }
+    }
+  }
+
+  const charlottePembrokeId = demoPeopleByEmail.get(
+    DEMO_CAMPAIGN.donor.email.toLowerCase(),
+  );
   if (!charlottePembrokeId) {
     throw new Error('Failed to create Charlotte Pembroke for the demo campaign');
   }
-  const demoPersonIdsByEmail = new Map([[DEMO_CAMPAIGN.donor.email, charlottePembrokeId]]);
-  demoNamedPeople.forEach((person, index) => {
-    const created = demoPeopleCreated[index + 1];
-    if (created?.id) {
-      demoPersonIdsByEmail.set(person.email, created.id);
+  await updateCoreRecord({
+    baseUrl: coreBase,
+    endpoint: 'people',
+    id: charlottePembrokeId,
+    payload: {
+      mailingAddress: DEMO_CAMPAIGN.household.mailingAddress,
+      householdId: demoHouseholdId,
+    },
+    limiter: coreLimiter,
+  });
+
+  const demoPersonIdsByEmail = new Map([
+    [DEMO_CAMPAIGN.donor.email, charlottePembrokeId],
+  ]);
+  demoNamedPeople.forEach((person) => {
+    const personId = demoPeopleByEmail.get(person.email.toLowerCase());
+    if (personId) {
+      demoPersonIdsByEmail.set(person.email, personId);
     }
   });
   const demoSupporterIds = new Map();
@@ -1501,7 +2084,7 @@ async function main() {
   const demoPayoutsCreated = await batchCreate({
     baseUrl: coreBase,
     endpoint: 'giftPayouts',
-    items: DEMO_CAMPAIGN.reconciliation.payouts.map(({ key, ...payload }) => payload),
+    items: DEMO_CAMPAIGN.reconciliation.payouts.map(({ key: _key, ...payload }) => payload),
     limiter: coreLimiter,
     label: 'GiftPayouts',
   });
@@ -1620,12 +2203,25 @@ async function main() {
     },
     ...demoReconciliationGifts,
   ];
-  await batchCreate({
+  const demoCampaignGiftsCreated = await batchCreate({
     baseUrl: coreBase,
     endpoint: 'gifts',
     items: demoCampaignGifts,
     limiter: coreLimiter,
     label: 'Gifts',
+  });
+  const demoGiftIdByExternalId = new Map(
+    demoCampaignGiftsCreated.map((gift) => [gift.externalId, gift.id]),
+  );
+
+  console.log('Creating Gift Aid walkthrough fixtures...');
+  const giftAidSeedSummary = await seedGiftAidDemoData({
+    baseUrl: coreBase,
+    limiter: coreLimiter,
+    fundId: cleanRiversFundId,
+    appealId: activeDemoAppealId,
+    personIdsByEmail: demoPersonIdsByEmail,
+    existingGiftIdByExternalId: demoGiftIdByExternalId,
   });
 
   const stagingResults = [];
@@ -2025,6 +2621,9 @@ async function main() {
   console.log(`- Demo appeal: ${DEMO_CAMPAIGN.activeAppeal.name} (${activeDemoAppealId})`);
   console.log(`- Prior rivers appeal: ${DEMO_CAMPAIGN.priorAppeal.name} (${priorRiversAppealId})`);
   console.log(`- Demo donor: ${DEMO_CAMPAIGN.donor.firstName} ${DEMO_CAMPAIGN.donor.lastName} (${charlottePembrokeId})`);
+  console.log(
+    `- Gift Aid draft claim: ${giftAidSeedSummary.claimBatchId} declarations=${giftAidSeedSummary.declarationCount} new gifts=${giftAidSeedSummary.createdGiftCount}`,
+  );
   console.log(`- Base staged rows created: ${stagingResults.length}`);
   console.log(`- Gift batch fixture (clean): ${cleanBatchId} rows=${cleanBatchRows.length}`);
   console.log(`- Gift batch fixture (mixed): ${mixedBatchId} rows=${mixedBatchRows.length}`);
