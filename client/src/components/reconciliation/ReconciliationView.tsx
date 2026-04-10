@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { GiftPayoutRecord } from '../../api';
 import { useGiftPayouts, GiftPayoutFilters } from '../../hooks/useGiftPayouts';
+import { RecordWorkspaceControls } from '../operations-shell/RecordWorkspaceControls';
+import { RecordWorkspaceHeader } from '../operations-shell/RecordWorkspaceHeader';
+import { RecordResultsSurface } from '../operations-shell/RecordResultsSurface';
 import { SummaryBand } from '../operations-shell/SummaryBand';
 import { AddPayoutDrawer } from './AddPayoutDrawer';
 import { PayoutDrawer } from './PayoutDrawer';
@@ -170,24 +173,26 @@ export function ReconciliationView(): JSX.Element {
     <section className="f-space-y-4">
       <SummaryBand>
         <div className="f-space-y-3">
-          <div className="f-flex f-flex-col lg:f-flex-row lg:f-items-center lg:f-justify-between f-gap-3">
-            <h2 className="f-m-0 f-text-base f-font-semibold f-text-ink">Payout review</h2>
-            <div className="f-flex f-gap-2 f-flex-wrap">
-              <button
-                type="button"
-                className="f-btn--ghost"
-                onClick={() => {
-                  void refresh();
-                }}
-                disabled={loading || refreshing}
-              >
-                {refreshing ? 'Refreshing…' : 'Refresh'}
-              </button>
-              <button type="button" className="f-btn--primary" onClick={() => setIsAddOpen(true)}>
-                Add payout
-              </button>
-            </div>
-          </div>
+          <RecordWorkspaceHeader
+            title="Payout review"
+            actions={
+              <>
+                <button
+                  type="button"
+                  className="f-btn--ghost"
+                  onClick={() => {
+                    void refresh();
+                  }}
+                  disabled={loading || refreshing}
+                >
+                  {refreshing ? 'Refreshing…' : 'Refresh'}
+                </button>
+                <button type="button" className="f-btn--primary" onClick={() => setIsAddOpen(true)}>
+                  Add payout
+                </button>
+              </>
+            }
+          />
 
           <div className="f-grid f-grid-cols-2 xl:f-grid-cols-4 f-gap-2">
             <MetricCard label="Payouts in view" value={payouts.length} hint="Current search and filter scope" />
@@ -211,62 +216,64 @@ export function ReconciliationView(): JSX.Element {
             />
           </div>
 
-          <div className="f-grid f-grid-cols-1 lg:f-grid-cols-[minmax(0,1.4fr)_minmax(180px,0.7fr)_minmax(220px,0.9fr)] f-gap-2">
-            <div className="f-space-y-3">
-              <div className="f-space-y-2">
-                <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                  Filter scope
-                </p>
-                <FilterChipGroup
-                  items={STATUS_FILTERS.map((filter) => ({
-                    id: filter.value,
-                    label: filter.label,
-                    count: statusCounts[filter.value] ?? 0,
-                    active: filters.statuses?.includes(filter.value) ?? false,
-                    onClick: () => toggleStatus(filter.value),
-                  }))}
-                />
-              </div>
-
-              {sourceSummary.length > 0 ? (
+          <RecordWorkspaceControls
+            filters={
+              <div className="f-space-y-3">
                 <div className="f-space-y-2">
-                  <p className="f-m-0 f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                    Source systems
+                  <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                    Filter scope
                   </p>
                   <FilterChipGroup
-                    items={sourceSummary.map(({ label, count }) => ({
-                      id: label,
-                      label,
-                      count,
-                      active: filters.sourceSystems?.includes(label) ?? false,
-                      onClick: () => toggleSource(label),
+                    items={STATUS_FILTERS.map((filter) => ({
+                      id: filter.value,
+                      label: filter.label,
+                      count: statusCounts[filter.value] ?? 0,
+                      active: filters.statuses?.includes(filter.value) ?? false,
+                      onClick: () => toggleStatus(filter.value),
                     }))}
                   />
                 </div>
-              ) : null}
-            </div>
 
-            <div className="f-field">
-              <label className="f-field-label f-sr-only">Sort</label>
-              <select
-                className="f-input f-h-10"
-                value={filters.sort ?? DEFAULT_SORT}
-                onChange={(event) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    sort: event.target.value,
-                  }))
-                }
-              >
-                {SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
+                {sourceSummary.length > 0 ? (
+                  <div className="f-space-y-2">
+                    <p className="f-m-0 f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                      Source systems
+                    </p>
+                    <FilterChipGroup
+                      items={sourceSummary.map(({ label, count }) => ({
+                        id: label,
+                        label,
+                        count,
+                        active: filters.sourceSystems?.includes(label) ?? false,
+                        onClick: () => toggleSource(label),
+                      }))}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            }
+            sort={
+              <div className="f-field">
+                <label className="f-field-label f-sr-only">Sort</label>
+                <select
+                  className="f-input f-h-10"
+                  value={filters.sort ?? DEFAULT_SORT}
+                  onChange={(event) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      sort: event.target.value,
+                    }))
+                  }
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
+            search={
               <SearchBar
                 label="Search payouts"
                 placeholder="Search by reference or payout ID"
@@ -275,8 +282,8 @@ export function ReconciliationView(): JSX.Element {
                 compact
                 hideLabel
               />
-            </div>
-          </div>
+            }
+          />
 
           <AppliedFilterChips
             items={activeFilterChips}
@@ -285,28 +292,29 @@ export function ReconciliationView(): JSX.Element {
         </div>
       </SummaryBand>
 
-      <PayoutTable
-        payouts={pagedPayouts}
+      <RecordResultsSurface
         loading={loading}
         error={error}
+        isEmpty={pagedPayouts.length === 0}
+        loadingMessage="Loading payouts…"
         emptyMessage={
           hasActiveFilters
             ? 'No payouts match the current search and filter combination.'
             : 'No payouts found.'
         }
-        onSelect={(payout) => setSelectedPayout(payout)}
-      />
-
-      {!loading && !error ? (
-        <PaginationControls
-          page={currentPage}
-          pageSize={pageSize}
-          totalItems={payouts.length}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-          itemLabel="payouts"
-        />
-      ) : null}
+        pagination={
+          <PaginationControls
+            page={currentPage}
+            pageSize={pageSize}
+            totalItems={payouts.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="payouts"
+          />
+        }
+      >
+        <PayoutTable payouts={pagedPayouts} onSelect={(payout) => setSelectedPayout(payout)} />
+      </RecordResultsSurface>
 
       <PayoutDrawer
         payout={selectedPayout}

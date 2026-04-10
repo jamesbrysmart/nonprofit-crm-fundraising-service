@@ -17,6 +17,9 @@ import {
 import { useAppealSnapshots } from '../hooks/useAppealSnapshots';
 import { useFundOptions } from '../hooks/useFundOptions';
 import { ActionDrawer } from './operations-shell/ActionDrawer';
+import { RecordWorkspaceControls } from './operations-shell/RecordWorkspaceControls';
+import { RecordWorkspaceHeader } from './operations-shell/RecordWorkspaceHeader';
+import { RecordResultsSurface } from './operations-shell/RecordResultsSurface';
 import { SummaryBand } from './operations-shell/SummaryBand';
 import {
   AppealForm,
@@ -995,14 +998,14 @@ export function AppealsView(): JSX.Element {
     <section className="f-space-y-4">
       <SummaryBand>
         <div className="f-space-y-3">
-          <div className="f-flex f-flex-col lg:f-flex-row lg:f-items-center lg:f-justify-between f-gap-3">
-            <h2 className="f-m-0 f-text-base f-font-semibold f-text-ink">Appeal browser</h2>
-            <div className="f-flex f-gap-2 f-flex-wrap">
+          <RecordWorkspaceHeader
+            title="Appeal browser"
+            actions={
               <button type="button" className="f-btn--primary" onClick={openCreateDrawer}>
                 New appeal
               </button>
-            </div>
-          </div>
+            }
+          />
 
           <div className="f-grid f-grid-cols-2 xl:f-grid-cols-4 f-gap-2">
             <MetricCard label="Appeals in view" value={sortedAppeals.length} hint="Current search and filter scope" />
@@ -1026,42 +1029,45 @@ export function AppealsView(): JSX.Element {
             />
           </div>
 
-          <div className="f-grid f-grid-cols-1 lg:f-grid-cols-5 f-gap-2">
-            <div className="lg:f-col-span-2 f-space-y-2">
-              <FilterChipGroup
-                items={[
-                  {
-                    id: 'all',
-                    label: 'All appeals',
-                    count: appeals.length,
-                    active: filter === 'all',
-                    onClick: () => setFilter('all'),
-                  },
-                  {
-                    id: 'live',
-                    label: 'Live now',
-                    count: appeals.filter((appeal) => getAppealLifecycle(appeal) === 'live').length,
-                    active: filter === 'live',
-                    onClick: () => setFilter('live'),
-                  },
-                  {
-                    id: 'needs-attention',
-                    label: 'Needs attention',
-                    count: attentionCount,
-                    active: filter === 'needs-attention',
-                    onClick: () => setFilter('needs-attention'),
-                  },
-                  {
-                    id: 'goal-reached',
-                    label: 'Goal reached',
-                    count: goalReachedCount,
-                    active: filter === 'goal-reached',
-                    onClick: () => setFilter('goal-reached'),
-                  },
-                ]}
-              />
-            </div>
-            <div className="lg:f-col-span-1">
+          <RecordWorkspaceControls
+            className="lg:f-grid-cols-[minmax(0,1.2fr)_minmax(180px,0.7fr)_minmax(220px,0.9fr)]"
+            filters={
+              <div className="f-space-y-2">
+                <FilterChipGroup
+                  items={[
+                    {
+                      id: 'all',
+                      label: 'All appeals',
+                      count: appeals.length,
+                      active: filter === 'all',
+                      onClick: () => setFilter('all'),
+                    },
+                    {
+                      id: 'live',
+                      label: 'Live now',
+                      count: appeals.filter((appeal) => getAppealLifecycle(appeal) === 'live').length,
+                      active: filter === 'live',
+                      onClick: () => setFilter('live'),
+                    },
+                    {
+                      id: 'needs-attention',
+                      label: 'Needs attention',
+                      count: attentionCount,
+                      active: filter === 'needs-attention',
+                      onClick: () => setFilter('needs-attention'),
+                    },
+                    {
+                      id: 'goal-reached',
+                      label: 'Goal reached',
+                      count: goalReachedCount,
+                      active: filter === 'goal-reached',
+                      onClick: () => setFilter('goal-reached'),
+                    },
+                  ]}
+                />
+              </div>
+            }
+            sort={
               <div className="f-field">
                 <label className="f-field-label f-sr-only">Sort</label>
                 <select
@@ -1076,8 +1082,8 @@ export function AppealsView(): JSX.Element {
                   ))}
                 </select>
               </div>
-            </div>
-            <div className="lg:f-col-span-2">
+            }
+            search={
               <SearchBar
                 label="Search appeals"
                 placeholder="Search by name, type, or description"
@@ -1086,8 +1092,8 @@ export function AppealsView(): JSX.Element {
                 compact
                 hideLabel
               />
-            </div>
-          </div>
+            }
+          />
 
           <AppliedFilterChips
             items={activeFilterChips}
@@ -1104,134 +1110,131 @@ export function AppealsView(): JSX.Element {
         </div>
       </SummaryBand>
 
-      {appealsLoading ? (
-        <div className="f-state-block">Loading appeals…</div>
-      ) : appealsError ? (
-        <div className="f-alert f-alert--error">{appealsError}</div>
-      ) : appeals.length === 0 ? (
-        <EmptyState message="No appeals yet. Create the first appeal to start reviewing fundraising performance." />
-      ) : (
-        <section className="f-card f-space-y-4 f-p-4">
-            <div className="f-flex f-items-start f-justify-between f-gap-3">
-              <div>
-                <p className="f-m-0 f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                  Appeal list
-                </p>
-                <h3 className="f-m-0.5 f-text-lg f-font-semibold f-text-ink">
-                  Open an appeal to review performance in the drawer
-                </h3>
-              </div>
-              <span className="f-inline-flex f-items-center f-rounded-full f-bg-slate-100 f-px-2.5 f-py-1 f-text-xs f-font-semibold f-text-slate-600">
-                {sortedAppeals.length}
-              </span>
+      <RecordResultsSurface
+        loading={appealsLoading}
+        error={appealsError}
+        isEmpty={sortedAppeals.length === 0}
+        loadingMessage="Loading appeals…"
+        emptyMessage={
+          appeals.length === 0
+            ? 'No appeals yet. Create the first appeal to start reviewing fundraising performance.'
+            : 'No appeals match the current search and filter combination.'
+        }
+        header={
+          <div className="f-flex f-items-start f-justify-between f-gap-3">
+            <div>
+              <p className="f-m-0 f-text-xs f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                Appeal list
+              </p>
+              <h3 className="f-m-0.5 f-text-lg f-font-semibold f-text-ink">
+                Open an appeal to review performance in the drawer
+              </h3>
             </div>
+            <span className="f-inline-flex f-items-center f-rounded-full f-bg-slate-100 f-px-2.5 f-py-1 f-text-xs f-font-semibold f-text-slate-600">
+              {sortedAppeals.length}
+            </span>
+          </div>
+        }
+        surfaceClassName="f-space-y-4"
+        pagination={
+          <PaginationControls
+            page={currentPage}
+            pageSize={pageSize}
+            totalItems={sortedAppeals.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[12, 24, 48]}
+            itemLabel="appeals"
+          />
+        }
+      >
+        <div className="f-grid f-grid-cols-1 xl:f-grid-cols-2 f-gap-3">
+          {pagedAppeals.map((appeal) => {
+            const health = getAppealHealth(appeal);
+            const progress = getGoalProgress(appeal);
+            const isSelected = appeal.id === selectedAppealId;
 
-            {sortedAppeals.length === 0 ? (
-              <EmptyState message="No appeals match the current search and filter combination." />
-            ) : (
-              <div className="f-grid f-grid-cols-1 xl:f-grid-cols-2 f-gap-3">
-                {pagedAppeals.map((appeal) => {
-                  const health = getAppealHealth(appeal);
-                  const progress = getGoalProgress(appeal);
-                  const isSelected = appeal.id === selectedAppealId;
+            return (
+              <button
+                key={appeal.id}
+                type="button"
+                className={`f-w-full f-text-left f-rounded-xl f-border f-p-4 f-transition ${
+                  isSelected
+                    ? 'f-border-primary f-bg-primary/5 f-shadow-sm'
+                    : 'f-border-slate-200 f-bg-white hover:f-border-slate-300 hover:f-bg-slate-50/70'
+                }`}
+                onClick={() => openReviewDrawer(appeal.id)}
+                aria-pressed={isSelected}
+              >
+                <div className="f-flex f-items-start f-justify-between f-gap-3">
+                  <div className="f-space-y-1">
+                    <p className="f-m-0 f-text-sm f-font-semibold f-text-ink">
+                      {appeal.name ?? 'Untitled appeal'}
+                    </p>
+                    <p className="f-m-0 f-text-xs f-text-slate-500">
+                      {formatAppealType(appeal.appealType)} · {formatDate(appeal.startDate)} to{' '}
+                      {formatDate(appeal.endDate)}
+                    </p>
+                  </div>
+                  <span
+                    className={`f-inline-flex f-items-center f-rounded-full f-border f-px-2.5 f-py-1 f-text-[11px] f-font-semibold ${toneChipClass[health.tone]}`}
+                  >
+                    {health.label}
+                  </span>
+                </div>
 
-                  return (
-                    <button
-                      key={appeal.id}
-                      type="button"
-                      className={`f-w-full f-text-left f-rounded-xl f-border f-p-4 f-transition ${
-                        isSelected
-                          ? 'f-border-primary f-bg-primary/5 f-shadow-sm'
-                          : 'f-border-slate-200 f-bg-white hover:f-border-slate-300 hover:f-bg-slate-50/70'
-                      }`}
-                      onClick={() => openReviewDrawer(appeal.id)}
-                      aria-pressed={isSelected}
-                    >
-                      <div className="f-flex f-items-start f-justify-between f-gap-3">
-                        <div className="f-space-y-1">
-                          <p className="f-m-0 f-text-sm f-font-semibold f-text-ink">
-                            {appeal.name ?? 'Untitled appeal'}
-                          </p>
-                          <p className="f-m-0 f-text-xs f-text-slate-500">
-                            {formatAppealType(appeal.appealType)} · {formatDate(appeal.startDate)} to{' '}
-                            {formatDate(appeal.endDate)}
-                          </p>
-                        </div>
-                        <span
-                          className={`f-inline-flex f-items-center f-rounded-full f-border f-px-2.5 f-py-1 f-text-[11px] f-font-semibold ${toneChipClass[health.tone]}`}
-                        >
-                          {health.label}
-                        </span>
-                      </div>
+                {appeal.description ? (
+                  <p className="f-m-0 f-mt-2 f-text-sm f-text-slate-600">
+                    {appeal.description}
+                  </p>
+                ) : null}
 
-                      {appeal.description ? (
-                        <p className="f-m-0 f-mt-2 f-text-sm f-text-slate-600">
-                          {appeal.description}
-                        </p>
-                      ) : null}
+                <div className="f-mt-3 f-grid f-grid-cols-2 lg:f-grid-cols-4 f-gap-2">
+                  <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
+                    <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                      Raised
+                    </p>
+                    <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
+                      {formatMoney(appeal.raisedAmount)}
+                    </p>
+                  </div>
+                  <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
+                    <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                      Gifts
+                    </p>
+                    <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
+                      {appeal.giftCount ?? '—'}
+                    </p>
+                  </div>
+                  <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
+                    <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                      Goal pace
+                    </p>
+                    <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
+                      {progress !== null ? `${Math.min(progress * 100, 999).toFixed(0)}%` : '—'}
+                    </p>
+                  </div>
+                  <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
+                    <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                      Response
+                    </p>
+                    <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
+                      {formatRate(appeal.responseRate)}
+                    </p>
+                  </div>
+                </div>
 
-                      <div className="f-mt-3 f-grid f-grid-cols-2 lg:f-grid-cols-4 f-gap-2">
-                        <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
-                          <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                            Raised
-                          </p>
-                          <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
-                            {formatMoney(appeal.raisedAmount)}
-                          </p>
-                        </div>
-                        <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
-                          <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                            Gifts
-                          </p>
-                          <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
-                            {appeal.giftCount ?? '—'}
-                          </p>
-                        </div>
-                        <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
-                          <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                            Goal pace
-                          </p>
-                          <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
-                            {progress !== null ? `${Math.min(progress * 100, 999).toFixed(0)}%` : '—'}
-                          </p>
-                        </div>
-                        <div className="f-rounded-lg f-bg-slate-50 f-px-2.5 f-py-2">
-                          <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                            Response
-                          </p>
-                          <p className="f-m-0 f-mt-1 f-text-sm f-font-semibold f-text-ink">
-                            {formatRate(appeal.responseRate)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="f-mt-3 f-flex f-items-center f-justify-between f-gap-3">
-                        <p className="f-m-0 f-text-xs f-text-slate-500">
-                          Last gift {formatDate(appeal.lastGiftAt)}
-                        </p>
-                        <span className="f-text-xs f-font-semibold f-text-primary">
-                          Review appeal
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-        </section>
-      )}
-
-      {!appealsLoading && !appealsError && appeals.length > 0 ? (
-        <PaginationControls
-          page={currentPage}
-          pageSize={pageSize}
-          totalItems={sortedAppeals.length}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-          pageSizeOptions={[12, 24, 48]}
-          itemLabel="appeals"
-        />
-      ) : null}
+                <div className="f-mt-3 f-flex f-items-center f-justify-between f-gap-3">
+                  <p className="f-m-0 f-text-xs f-text-slate-500">
+                    Last gift {formatDate(appeal.lastGiftAt)}
+                  </p>
+                  <span className="f-text-xs f-font-semibold f-text-primary">Review appeal</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </RecordResultsSurface>
 
       <ActionDrawer
         open={drawerMode !== null}

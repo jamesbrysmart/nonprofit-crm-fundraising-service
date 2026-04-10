@@ -3,6 +3,7 @@ import type {
   GiftBatchDonorMatchRunSnapshot,
   GiftBatchProcessRunSnapshot,
 } from '../../api';
+import { RecordWorkspaceHeader } from '../operations-shell/RecordWorkspaceHeader';
 import { SummaryBand } from '../operations-shell/SummaryBand';
 import { AppliedFilterChips } from '../ui/AppliedFilterChips';
 import { FilterChipGroup } from '../ui/FilterChipGroup';
@@ -205,35 +206,30 @@ export function StagingQueueSummary({
 
   return (
     <SummaryBand>
-      <div className="f-flex f-flex-col f-gap-2 sm:f-flex-row sm:f-items-center sm:f-justify-between">
-        <div className="f-space-y-1">
-          <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-            {scopeMode === 'parent' ? 'Batch scope' : 'Workspace scope'}
-          </p>
-          <h3 className="f-m-0 f-text-base f-font-semibold f-text-ink">
-            {scopeMode === 'parent'
-              ? activeBatchLabel ?? 'Gift batch'
-              : 'Gift processing active queue'}
-          </h3>
-          <p className="f-m-0 f-text-sm f-text-slate-600">
-            {scopeMode === 'parent'
-              ? 'Review this batch, clear review debt, then process it when enough records are ready.'
-              : 'Focus the queue on active work only, then open a batch when you want to review or process in context.'}
-          </p>
-        </div>
-        <div className="f-flex f-flex-wrap f-gap-2">
-          {scopeMode === 'workspace' && batchSummary.length > 0 ? (
-            <button type="button" className="f-btn--secondary" onClick={onToggleBatchInbox}>
-              {batchInboxOpen ? 'Hide new batches' : `New batches (${batchSummary.length})`}
-            </button>
-          ) : null}
-          {scopeMode === 'parent' ? (
-            <button type="button" className="f-btn--ghost" onClick={onExitBatchScope}>
-              Back to workspace
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <RecordWorkspaceHeader
+        scopeLabel={scopeMode === 'parent' ? 'Batch scope' : 'Workspace scope'}
+        title={scopeMode === 'parent' ? activeBatchLabel ?? 'Gift batch' : 'Gift processing active queue'}
+        description={
+          scopeMode === 'parent'
+            ? 'Review this batch, clear review debt, then process it when enough records are ready.'
+            : 'Focus the queue on active work only, then open a batch when you want to review or process in context.'
+        }
+        actions={
+          <>
+            {scopeMode === 'workspace' && batchSummary.length > 0 ? (
+              <button type="button" className="f-btn--secondary" onClick={onToggleBatchInbox}>
+                {batchInboxOpen ? 'Hide new batches' : `New batches (${batchSummary.length})`}
+              </button>
+            ) : null}
+            {scopeMode === 'parent' ? (
+              <button type="button" className="f-btn--ghost" onClick={onExitBatchScope}>
+                Back to workspace
+              </button>
+            ) : null}
+          </>
+        }
+        className="sm:f-flex-row sm:f-items-center sm:f-justify-between f-gap-2"
+      />
 
       <div className="f-flex f-flex-col f-gap-2.5 lg:f-flex-row lg:f-items-center lg:f-justify-between">
         <div className="f-grid f-grid-cols-2 lg:f-grid-cols-5 f-gap-2 f-flex-1">

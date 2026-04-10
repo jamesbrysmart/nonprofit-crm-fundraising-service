@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { GiftRecord } from '../../api';
 import { useGiftAidClaimWorkspace } from '../../hooks/useGiftAidClaimWorkspace';
+import { useStagingDonorHydration } from '../../hooks/useStagingDonorHydration';
 import { ActionDrawer } from '../operations-shell/ActionDrawer';
 import { FeedbackLane } from '../operations-shell/FeedbackLane';
 import { QueuePanel } from '../operations-shell/QueuePanel';
@@ -93,12 +94,14 @@ function GiftAidStatusBadge({ status }: { status?: string }): JSX.Element {
 
 function GiftAidClaimDrawer({
   gift,
+  donorLabel,
   canRemoveFromClaim,
   removeBusy,
   onRemoveFromClaim,
   onClose,
 }: {
   gift: GiftRecord | null;
+  donorLabel: string;
   canRemoveFromClaim: boolean;
   removeBusy: boolean;
   onRemoveFromClaim(): void;
@@ -108,7 +111,6 @@ function GiftAidClaimDrawer({
     return <></>;
   }
 
-  const donorLabel = gift.contactName || gift.contactId || 'Unlinked donor';
   const reasonLabel = giftAidReasonLabel(gift.giftAidReasonCode);
   const summary =
     gift.giftAidStatus === 'claimable'
@@ -217,6 +219,25 @@ export function GiftAidClaimView(): JSX.Element {
   const [viewMode, setViewMode] = useState<GiftAidViewMode>('current-claim');
   const [activeFilter, setActiveFilter] = useState<ClaimFilter>('all');
   const [selectedGift, setSelectedGift] = useState<GiftRecord | null>(null);
+  const linkedDonorIds = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          [...claimGifts, ...needsReviewGifts]
+            .map((gift) => gift.donorId ?? gift.contactId)
+            .filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
+        ),
+      ),
+    [claimGifts, needsReviewGifts],
+  );
+  const { candidates: hydratedDonors } = useStagingDonorHydration(linkedDonorIds);
+  const donorById = useMemo(() => {
+    const map = new Map<string, (typeof hydratedDonors)[number]>();
+    hydratedDonors.forEach((donor) => {
+      map.set(donor.id, donor);
+    });
+    return map;
+  }, [hydratedDonors]);
 
   const filteredClaimGifts = useMemo(
     () =>
@@ -252,6 +273,17 @@ export function GiftAidClaimView(): JSX.Element {
       ? 'No gifts in the current claim currently need review.'
       : 'This draft claim does not currently contain any gifts.'
     : 'No Gift Aid gifts currently need review outside the draft claim.';
+  const resolveDonorLabel = (gift: GiftRecord): string => {
+    const linkedDonor = donorById.get(gift.donorId ?? gift.contactId ?? '');
+    return (
+      linkedDonor?.displayName ||
+      gift.donorName ||
+      gift.contactName ||
+      gift.donorId ||
+      gift.contactId ||
+      'Unlinked donor'
+    );
+  };
 
   return (
     <>
@@ -424,7 +456,7 @@ export function GiftAidClaimView(): JSX.Element {
                     <td className="f-border-b f-border-slate-100 f-px-3 f-py-2.5 f-align-middle f-text-sm f-text-slate-800">
                       <div className="f-flex f-flex-col">
                         <span className="f-font-medium f-text-ink">
-                          {gift.contactName || gift.contactId || 'Unlinked donor'}
+                          {resolveDonorLabel(gift)}
                         </span>
                         <span className="f-text-xs f-text-slate-500">{gift.id}</span>
                       </div>
@@ -466,6 +498,7 @@ export function GiftAidClaimView(): JSX.Element {
       >
         <GiftAidClaimDrawer
           gift={selectedGift}
+          donorLabel={selectedGift ? resolveDonorLabel(selectedGift) : 'Unlinked donor'}
           canRemoveFromClaim={Boolean(selectedGift?.giftAidClaimBatchId)}
           removeBusy={selectedGift !== null && removeBusyGiftId === selectedGift.id}
           onRemoveFromClaim={() => {

@@ -10,6 +10,9 @@ import {
 } from '../hooks/useRecurringAgreementBrowser';
 import { useStagingDonorHydration } from '../hooks/useStagingDonorHydration';
 import { ActionDrawer } from './operations-shell/ActionDrawer';
+import { RecordWorkspaceControls } from './operations-shell/RecordWorkspaceControls';
+import { RecordWorkspaceHeader } from './operations-shell/RecordWorkspaceHeader';
+import { RecordResultsSurface } from './operations-shell/RecordResultsSurface';
 import { SummaryBand } from './operations-shell/SummaryBand';
 import { ActionFooter } from './ui/ActionFooter';
 import { AppliedFilterChips } from './ui/AppliedFilterChips';
@@ -193,29 +196,32 @@ export function RecurringAgreementList(): JSX.Element {
     <section className="section-unstyled f-space-y-4">
       <SummaryBand>
         <div className="f-space-y-3">
-          <div className="f-flex f-flex-col lg:f-flex-row lg:f-items-center lg:f-justify-between f-gap-3">
-            <h2 className="f-m-0 f-text-base f-font-semibold f-text-ink">Agreement exceptions</h2>
-            <div className="f-flex f-flex-wrap f-gap-3 f-items-start">
-              <a
-                href="/objects/recurringAgreements"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="f-btn--ghost"
-              >
-                Open in Twenty
-              </a>
-              <button
-                type="button"
-                className="f-btn--secondary"
-                onClick={() => {
-                  void load('refresh');
-                }}
-                disabled={isRefreshing || loading}
-              >
-                {isRefreshing ? 'Refreshing…' : 'Refresh'}
-              </button>
-            </div>
-          </div>
+          <RecordWorkspaceHeader
+            title="Agreement exceptions"
+            actions={
+              <>
+                <a
+                  href="/objects/recurringAgreements"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="f-btn--ghost"
+                >
+                  Open in Twenty
+                </a>
+                <button
+                  type="button"
+                  className="f-btn--secondary"
+                  onClick={() => {
+                    void load('refresh');
+                  }}
+                  disabled={isRefreshing || loading}
+                >
+                  {isRefreshing ? 'Refreshing…' : 'Refresh'}
+                </button>
+              </>
+            }
+            actionsClassName="f-flex f-flex-wrap f-gap-3 f-items-start"
+          />
 
           <div className="f-grid f-grid-cols-2 xl:f-grid-cols-4 f-gap-2">
             <MetricCard label="Agreements in view" value={filteredRows.length} hint="Current search and filter scope" />
@@ -239,61 +245,63 @@ export function RecurringAgreementList(): JSX.Element {
             />
           </div>
 
-          <div className="f-grid f-grid-cols-1 lg:f-grid-cols-[minmax(0,1.4fr)_minmax(180px,0.7fr)_minmax(220px,0.9fr)] f-gap-2">
-            <div className="f-space-y-2">
-              <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
-                Exception buckets
-              </p>
-              <FilterChipGroup
-                items={[
-                  {
-                    id: 'all',
-                    label: 'All agreements',
-                    count: summary.total,
-                    active: activeFilter === 'all',
-                    onClick: () => setActiveFilter('all'),
-                  },
-                  {
-                    id: 'overdue',
-                    label: 'Overdue',
-                    count: summary.overdue,
-                    active: activeFilter === 'overdue',
-                    onClick: () => setActiveFilter('overdue'),
-                  },
-                  {
-                    id: 'paused',
-                    label: 'Paused/Canceled',
-                    count: summary.paused,
-                    active: activeFilter === 'paused',
-                    onClick: () => setActiveFilter('paused'),
-                  },
-                  {
-                    id: 'delinquent',
-                    label: 'Delinquent',
-                    count: summary.delinquent,
-                    active: activeFilter === 'delinquent',
-                    onClick: () => setActiveFilter('delinquent'),
-                  },
-                ]}
-              />
-            </div>
-
-            <div className="f-field">
-              <label className="f-field-label f-sr-only">Sort</label>
-              <select
-                className="f-input f-h-10"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as AgreementSort)}
-              >
-                {RECURRING_SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
+          <RecordWorkspaceControls
+            filters={
+              <div className="f-space-y-2">
+                <p className="f-m-0 f-text-[11px] f-font-semibold f-uppercase f-tracking-[0.08em] f-text-slate-500">
+                  Exception buckets
+                </p>
+                <FilterChipGroup
+                  items={[
+                    {
+                      id: 'all',
+                      label: 'All agreements',
+                      count: summary.total,
+                      active: activeFilter === 'all',
+                      onClick: () => setActiveFilter('all'),
+                    },
+                    {
+                      id: 'overdue',
+                      label: 'Overdue',
+                      count: summary.overdue,
+                      active: activeFilter === 'overdue',
+                      onClick: () => setActiveFilter('overdue'),
+                    },
+                    {
+                      id: 'paused',
+                      label: 'Paused/Canceled',
+                      count: summary.paused,
+                      active: activeFilter === 'paused',
+                      onClick: () => setActiveFilter('paused'),
+                    },
+                    {
+                      id: 'delinquent',
+                      label: 'Delinquent',
+                      count: summary.delinquent,
+                      active: activeFilter === 'delinquent',
+                      onClick: () => setActiveFilter('delinquent'),
+                    },
+                  ]}
+                />
+              </div>
+            }
+            sort={
+              <div className="f-field">
+                <label className="f-field-label f-sr-only">Sort</label>
+                <select
+                  className="f-input f-h-10"
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as AgreementSort)}
+                >
+                  {RECURRING_SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            }
+            search={
               <SearchBar
                 label="Search agreements"
                 placeholder="Search by agreement, contact, or provider ref"
@@ -302,8 +310,8 @@ export function RecurringAgreementList(): JSX.Element {
                 compact
                 hideLabel
               />
-            </div>
-          </div>
+            }
+          />
 
           <AppliedFilterChips
             items={activeFilterChips}
@@ -320,45 +328,41 @@ export function RecurringAgreementList(): JSX.Element {
         </div>
       </SummaryBand>
 
-      {error ? (
-        <InlineAlert tone="error" role="alert" message={error} />
-      ) : null}
-
-      <DataQueueTable>
-        <thead>
-          <tr>
-            <th className={operationsVisual.table.headerCell}>Agreement</th>
-            <th className={operationsVisual.table.headerCell}>Donor</th>
-            <th className={operationsVisual.table.headerCell}>Amount</th>
-            <th className={operationsVisual.table.headerCell}>Next expected</th>
-            <th className={operationsVisual.table.headerCell}>Health</th>
-            <th className={operationsVisual.table.headerCell}>Provider</th>
-            <th className={`${operationsVisual.table.headerCell} f-text-right`}>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? (
+      <RecordResultsSurface
+        loading={loading}
+        error={error}
+        isEmpty={pagedRows.length === 0}
+        loadingMessage="Loading recurring agreements…"
+        emptyMessage={
+          hasActiveFilters
+            ? 'No recurring agreements match the current search and filter combination.'
+            : 'No recurring agreements found.'
+        }
+        pagination={
+          <PaginationControls
+            page={currentPage}
+            pageSize={pageSize}
+            totalItems={filteredRows.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="agreements"
+          />
+        }
+      >
+        <DataQueueTable>
+          <thead>
             <tr>
-              <td className={operationsVisual.table.dataCell} colSpan={7}>
-                Loading recurring agreements…
-              </td>
+              <th className={operationsVisual.table.headerCell}>Agreement</th>
+              <th className={operationsVisual.table.headerCell}>Donor</th>
+              <th className={operationsVisual.table.headerCell}>Amount</th>
+              <th className={operationsVisual.table.headerCell}>Next expected</th>
+              <th className={operationsVisual.table.headerCell}>Health</th>
+              <th className={operationsVisual.table.headerCell}>Provider</th>
+              <th className={`${operationsVisual.table.headerCell} f-text-right`}>Actions</th>
             </tr>
-          ) : error ? (
-            <tr>
-              <td className={operationsVisual.table.dataCell} colSpan={7}>
-                Agreements could not be loaded right now.
-              </td>
-            </tr>
-          ) : pagedRows.length === 0 ? (
-            <tr>
-              <td className={operationsVisual.table.dataCell} colSpan={7}>
-                {hasActiveFilters
-                  ? 'No recurring agreements match the current search and filter combination.'
-                  : 'No recurring agreements found.'}
-              </td>
-            </tr>
-          ) : (
-            pagedRows.map((agreement) => {
+          </thead>
+          <tbody>
+            {pagedRows.map((agreement) => {
               const health = getAgreementHealth(agreement);
               const linkedDonorId = agreement.donorId ?? agreement.contactId;
               const linkedContact = linkedDonorId
@@ -439,21 +443,10 @@ export function RecurringAgreementList(): JSX.Element {
                   </RowActionCell>
                 </tr>
               );
-            })
-          )}
-        </tbody>
-      </DataQueueTable>
-
-      {!loading && !error ? (
-        <PaginationControls
-          page={currentPage}
-          pageSize={pageSize}
-          totalItems={filteredRows.length}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-          itemLabel="agreements"
-        />
-      ) : null}
+            })}
+          </tbody>
+        </DataQueueTable>
+      </RecordResultsSurface>
 
       <ActionDrawer
         open={Boolean(selectedAgreement)}
